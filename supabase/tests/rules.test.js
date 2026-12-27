@@ -1,0 +1,251 @@
+// Proves the rules inside the database. Creates and drops its own test database.
+// Run: PGHOST=localhost PGUSER=postgres PGPASSWORD=... npm run test:db
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import pg from 'pg'
+
+const name = 'adda_test_' + process.pid
+const here = new URL('.', import.meta.url)
+let root, db
+const ids = {}
+
+before(async () => {
+  root = new pg.Client({ database: 'postgres' }); await root.connect()
+  await root.query(`create database ${name}`)
+  db = new pg.Client({ database: name }); await db.connect()
+  await db.query(readFileSync(new URL('stubs.sql', here), 'utf8'))
+  const dir = new URL('../migrations/', here)
+  for (const f of readdirSync(dir).sort()) await db.query(readFileSync(new URL(f, dir), 'utf8'))
+  for (const u of ['ana', 'ben', 'cat', 'dan', 'boss']) {
+    const r = await db.query(`insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id`,
+      [u + '@x.test', { username: u, display_name: u.toUpperCase() }])
+    ids[u] = r.rows[0].id
+  }
+  await db.query('insert into admins values ($1)', [ids.boss])
+})
+after(async () => { await db.end(); await root.query(`drop database ${name}`); await root.end() })
+
+// Runs SQL exactly as a logged-in user's API call would. who = null means logged out.
+async function as(who, sql, args = [], topic = '') {
+  await db.query('begin')
+  try {
+    await db.query(`select set_config('request.jwt.claim.sub', $1, true), set_config('realtime.topic', $2, true)`,
+      [who ? ids[who] : '', topic])
+    await db.query(`set local role ${who ? 'authenticated' : 'anon'}`)
+    const r = await db.query(sql, args)
+    await db.query('commit')
+    return r.rows
+  } catch (e) { await db.query('rollback'); throw e }
+}
+const call = async (who, fn, ...a) => (await as(who, `select * from ${fn}(${a.map((_, i) => '$' + (i + 1))})`, a))
+const val = async (...a) => Object.values((await call(...a))[0])[0]
+const refused = (p, re) => assert.rejects(p, re)
+const befriend = async (a, b) => {
+  await call(a, 'send_friend_request', ids[b]); await call(b, 'respond_friend_request', ids[a], true)
+}
+let dm, group
+
+test('tables are closed to direct access', async () => {
+  const { rows } = await db.query(`select tablename from pg_tables where schemaname = 'public'`)
+  assert.equal(rows.length, 10)
+  for (const { tablename } of rows) for (const who of [null, 'ana', 'boss']) {
+    await refused(as(who, `select * from ${tablename}`), /permission denied/)
+    await refused(as(who, `delete from ${tablename}`), /permission denied/)
+  }
+  await refused(as('ana', `insert into admins values ($1)`, [ids.ana]), /permission denied/)
+})
+
+test('logged-out visitors can only check a username', async () => {
+  assert.equal(await val(null, 'username_available', 'ana'), false)
+  assert.equal(await val(null, 'username_available', 'newone'), true)
+  const { rows } = await db.query(`select p.oid::regprocedure::text f from pg_proc p
+    where pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'execute')`)
+  assert.deepEqual(rows.map(r => r.f), ['username_available(text)'])
+})
+
+test('private helpers cannot be called to fake things', async () => {
+  await refused(as('ana', `select private.log('x','y')`), /permission denied/)
+  await refused(as('ana', `select private.signal($1,'x')`, [ids.ben]), /permission denied/)
+})
+
+test('chat opens only after the friend request is accepted', async () => {
+  await refused(call('ana', 'open_direct', ids.ben), /accept your friend request/)
+  await call('ana', 'send_friend_request', ids.ben)
+  await refused(call('ana', 'open_direct', ids.ben), /accept your friend request/)
+  await refused(call('ana', 'respond_friend_request', ids.ben, true), /no longer exists/) // cannot accept own request
+  await call('ben', 'respond_friend_request', ids.ana, true)
+  dm = await val('ana', 'open_direct', ids.ben)
+  assert.equal(await val('ben', 'open_direct', ids.ana), dm)
+  await call('ana', 'send_message', dm, 'hello ben')
+  const [c] = await call('ben', 'my_conversations')
+  assert.equal(c.last_text, 'hello ben'); assert.equal(Number(c.unread), 1)
+  await call('ben', 'mark_read', dm)
+  assert.equal(Number((await call('ben', 'my_conversations'))[0].unread), 0)
+})
+
+test('declining removes the request', async () => {
+  await call('dan', 'send_friend_request', ids.ana)
+  await call('ana', 'respond_friend_request', ids.dan, false)
+  assert.equal((await call('ana', 'my_people')).length, 1)
+})
+
+test('requests sent both ways become a friendship', async () => {
+  await call('cat', 'send_friend_request', ids.ana); await call('ana', 'send_friend_request', ids.cat)
+  assert.equal((await call('ana', 'my_people')).find(p => p.id === ids.cat).relation, 'friend')
+})
+
+test('outsiders, including the admin, cannot read or write a private chat', async () => {
+  for (const who of ['cat', 'boss']) {
+    assert.equal((await call(who, 'get_messages', dm)).length, 0)
+    assert.equal((await call(who, 'conversation_members', dm)).length, 0)
+    await refused(call(who, 'send_message', dm, 'hi'), /cannot send/)
+  }
+})
+
+test('only the author edits or deletes a message', async () => {
+  const id = await val('ana', 'send_message', dm, 'typo')
+  await refused(call('ben', 'edit_message', id, 'hacked'), /cannot edit/)
+  await refused(call('ben', 'delete_message', id), /cannot delete/)
+  await call('ana', 'edit_message', id, 'fixed')
+  await call('ana', 'delete_message', id)
+  const m = (await call('ben', 'get_messages', dm)).find(x => x.id === id)
+  assert.equal(m.deleted, true); assert.equal(m.body, '')
+})
+
+test('unfriending and blocking stop messages but keep history', async () => {
+  await call('ben', 'remove_friend', ids.ana)
+  await refused(call('ana', 'send_message', dm, 'still there?'), /cannot send/)
+  assert.ok((await call('ana', 'get_messages', dm)).length > 0)
+  await call('ben', 'block_user', ids.ana)
+  await refused(call('ana', 'send_friend_request', ids.ben), /not available/)
+  assert.equal((await call('ana', 'search_users', 'ben')).length, 0)
+  await refused(call('ana', 'unblock_user', ids.ben).then(() => call('ana', 'send_friend_request', ids.ben)), /not available/)
+  await call('ben', 'unblock_user', ids.ana)
+  await befriend('ana', 'ben')
+  await call('ana', 'send_message', dm, 'back again')
+})
+
+test('groups: only friends can be added, only the owner manages', async () => {
+  await refused(call('ana', 'create_group', 'G', [ids.dan]), /only your own friends/)
+  await refused(call('ana', 'create_group', '  ', [ids.ben]), /Group name/)
+  group = await val('ana', 'create_group', 'Tea', [ids.ben])
+  await call('ana', 'send_message', group, 'before cat')
+  await refused(call('ben', 'rename_group', group, 'X'), /owner/)
+  await refused(call('ben', 'add_group_members', group, [ids.ana]), /owner/)
+  await refused(call('ben', 'remove_group_member', group, ids.ana), /owner/)
+  await call('ana', 'add_group_members', group, [ids.cat])
+  assert.equal((await call('cat', 'get_messages', group)).length, 0) // joined later
+  await call('ben', 'send_message', group, 'hi cat') // ben and cat are not friends
+  assert.equal((await call('cat', 'get_messages', group))[0].body, 'hi cat')
+  await refused(call('ana', 'remove_group_member', dm, ids.ana), /Not a member of this group/)
+})
+
+test('owner leaving hands over the group; a removed member loses access', async () => {
+  await call('ana', 'remove_group_member', group, ids.ana)
+  assert.equal((await call('ana', 'get_messages', group)).length, 0)
+  const owner = (await call('ben', 'conversation_members', group)).find(m => m.is_owner)
+  assert.equal(owner.id, ids.ben)
+})
+
+test('normal users cannot use any admin function', async () => {
+  const { rows } = await db.query(`select proname, pronargs, proargtypes::regtype[]::text[] t from pg_proc
+    where pronamespace = 'public'::regnamespace and proname like 'admin%'`)
+  assert.equal(rows.length, 10)
+  for (const f of rows) for (const who of ['ana', null])
+    await assert.rejects(as(who, `select * from ${f.proname}(${f.t.map(t => 'null::' + t)})`), /Admins only|permission denied/, `${who} ${f.proname}`)
+  for (const fn of ['admin_users', 'admin_groups', 'admin_reports', 'admin_activity']) await refused(call('ana', fn), /Admins only/)
+})
+
+test('restricted: can read, cannot write or reach people', async () => {
+  await call('boss', 'admin_set_status', [ids.ana, ids.cat], 'restricted', 'spam', 24)
+  assert.equal((await val('ana', 'my_account')).status, 'restricted')
+  assert.equal((await val('cat', 'my_account')).status, 'restricted')
+  assert.ok((await call('ana', 'get_messages', dm)).length > 0)
+  for (const p of [['send_message', dm, 'x'], ['send_friend_request', ids.dan], ['create_group', 'g', []],
+    ['update_profile', 'n', null], ['edit_message', 1, 'x']])
+    await refused(call('ana', ...p), /restricted/)
+  await db.query(`update account_limits set until = now() - interval '1 minute' where user_id = $1`, [ids.ana])
+  await call('ana', 'send_message', dm, 'restriction expired')
+  await call('boss', 'admin_set_status', [ids.cat], 'active')
+  assert.equal((await val('cat', 'my_account')).status, 'active')
+})
+
+test('suspended: locked out until restored', async () => {
+  await call('boss', 'admin_set_status', [ids.ben], 'suspended', 'abuse')
+  const me = await val('ben', 'my_account')
+  assert.equal(me.status, 'suspended'); assert.equal(me.reason, 'abuse')
+  for (const p of [['get_messages', dm], ['my_conversations'], ['my_people'], ['search_users', 'ana'], ['send_message', dm, 'x']])
+    await refused(call('ben', ...p), /suspended/)
+  await call('boss', 'admin_set_status', [ids.ben], 'active')
+  await call('ben', 'get_messages', dm)
+})
+
+test('admins cannot limit or delete admins', async () => {
+  await refused(call('boss', 'admin_set_status', [ids.boss], 'suspended'), /admin account/)
+  await refused(call('boss', 'admin_delete_user', ids.boss), /admin account/)
+})
+
+test('admin reads a chat only through a report, and it is logged', async () => {
+  const id = await val('ben', 'send_message', dm, 'nasty words')
+  await refused(call('cat', 'report_message', id, 'x'), /not available/)
+  await refused(call('ben', 'report_message', id, 'x'), /own message/)
+  await call('ana', 'report_message', id, 'insult')
+  const [r] = await call('boss', 'admin_reports')
+  assert.equal(r.body, 'nasty words'); assert.equal(r.reported, 'ben')
+  const ctx = await call('boss', 'admin_report_context', r.id)
+  assert.ok(ctx.length <= 21 && ctx.some(m => m.reported))
+  assert.equal((await call('boss', 'admin_activity'))[0].action, 'Opened reported chat')
+  await call('boss', 'admin_resolve_report', r.id, true)
+  const m = (await call('ana', 'get_messages', dm))[0]
+  assert.equal(m.removed_by_admin, true); assert.equal(m.body, '')
+  assert.equal((await call('boss', 'admin_reports')).length, 0)
+})
+
+test('deleting a reported message keeps the evidence', async () => {
+  const id = await val('ben', 'send_message', dm, 'evidence')
+  await call('ana', 'report_message', id, 'bad'); await call('ben', 'delete_message', id)
+  assert.equal((await call('boss', 'admin_reports'))[0].body, 'evidence')
+})
+
+test('image files follow the same rules as messages', async () => {
+  const put = (who, p, b = 'chat-images') => as(who, `insert into storage.objects (bucket_id, name) values ($1, $2)`, [b, p])
+  const see = async (who, p) => (await as(who, `select 1 from storage.objects where name = $1`, [p])).length
+  const path = `${dm}/${ids.ana}/a.png`
+  await put('ana', path)
+  assert.equal(await see('ben', path), 0) // not sent yet
+  await refused(put('cat', `${dm}/${ids.cat}/a.png`), /row-level security/)
+  await refused(put('ben', `${dm}/${ids.ana}/b.png`), /row-level security/)
+  await refused(call('ben', 'send_message', dm, '', path), /Invalid image/)
+  const id = await val('ana', 'send_message', dm, '', path)
+  assert.equal(await see('ben', path), 1)
+  assert.equal(await see('cat', path), 0); assert.equal(await see('boss', path), 0)
+  await call('ben', 'report_message', id, 'bad photo')
+  assert.equal(await see('boss', path), 1)
+  await refused(put('ana', `${ids.ben}/x.png`, 'avatars'), /row-level security/)
+  await put('ana', `${ids.ana}/x.png`, 'avatars')
+})
+
+test('live channels: own signals and member chats only', async () => {
+  const join = async (who, t) => (await as(who, `select count(*)::int n from realtime.messages where topic = realtime.topic()`, [], t))[0].n
+  const type = (who, t) => as(who, `insert into realtime.messages (topic, extension) values ($1, 'broadcast')`, [t], t)
+  assert.ok(await join('ana', 'user:' + ids.ana) > 0)
+  assert.equal(await join('ben', 'user:' + ids.ana), 0)
+  await type('ana', 'chat:' + dm)
+  await refused(type('cat', 'chat:' + dm), /row-level security/)
+  await refused(type('ben', 'user:' + ids.ana), /row-level security/)
+  const { rows } = await db.query(`select distinct k from realtime.messages, jsonb_object_keys(payload) k`)
+  assert.deepEqual(rows.map(r => r.k).sort(), ['conversation_id', 'kind']) // no message text
+})
+
+test('sending too fast is stopped', async () => {
+  await refused((async () => { for (let i = 0; i < 25; i++) await call('ana', 'send_message', dm, 'x' + i) })(), /too fast/)
+})
+
+test('deleting an account keeps the chat for the other person', async () => {
+  await call('boss', 'admin_delete_user', ids.ben)
+  const [c] = await call('ana', 'my_conversations')
+  assert.equal(c.title, 'Deleted user'); assert.equal(c.can_send, false)
+  assert.equal((await call('ana', 'get_messages', dm)).length, 21)
+  assert.equal((await call('cat', 'conversation_members', group)).find(m => m.is_owner).id, ids.cat)
+})
