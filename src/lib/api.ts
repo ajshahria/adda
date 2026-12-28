@@ -4,6 +4,11 @@ const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
 export const configured = Boolean(url && key)
 
+// Email links that fail come back with an error in the URL. Read it before the client below clears it.
+const linkParams = new URLSearchParams(`${location.search.slice(1)}&${location.hash.slice(1)}`)
+export const linkError = linkParams.get('error_code') ?? linkParams.get('error')
+if (linkError) history.replaceState(null, '', location.pathname)
+
 export const supabase = createClient(url || 'http://localhost', key || 'missing', {
   auth: { flowType: 'pkce' },
 })

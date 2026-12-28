@@ -1,5 +1,5 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { call, supabase } from '../lib/api'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { call, linkError, supabase } from '../lib/api'
 import { errorText } from '../lib/format'
 import { APP_NAME } from '../config'
 
@@ -34,12 +34,42 @@ function Field({ label, hint, ...input }: { label: string; hint?: string } & Rea
   )
 }
 
-export default function Auth() {
-  const [mode, setMode] = useState<Mode>('login')
+/** Shown after sign-up (`sent`), and when someone logs in before confirming. */
+function ConfirmEmail({ email, sent, onBack }: { email: string; sent: boolean; onBack: () => void }) {
+  const [wait, setWait] = useState(sent ? 60 : 0) // Supabase allows one email a minute
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
+  useEffect(() => {
+    if (!wait) return
+    const t = setTimeout(() => setWait(wait - 1), 1000)
+    return () => clearTimeout(t)
+  }, [wait])
+
+  async function resend() {
+    setWait(60); setError(''); setInfo('')
+    const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: location.origin } })
+    if (error) setError(error.message); else setInfo('Sent. The newest link is the one that works.')
+  }
+  return (
+    <Shell title={sent ? 'Check your email' : 'Confirm your email'}>
+      <div role="status" className="space-y-3">
+        <p>{sent ? 'We sent a confirmation link to' : 'Before you can log in, open the confirmation link we sent to'} <b className="break-words">{email}</b>.</p>
+        <p>Open it in this browser to confirm your sign-up. If you can't find it, check your spam folder.</p>
+        {info && <p className="rounded-lg border border-brand p-3">{info}</p>}
+      </div>
+      {error && <p role="alert" className="mt-3 font-semibold text-danger">{error}</p>}
+      <button className="btn-soft mt-5 w-full" disabled={wait > 0} onClick={resend}>{wait ? `Resend email in ${wait}s` : 'Resend email'}</button>
+      <button className="mt-6 font-semibold text-brand" onClick={onBack}>Back to log in</button>
+    </Shell>
+  )
+}
+
+export default function Auth() {
+  const [mode, setMode] = useState<Mode>('login')
+  const [error, setError] = useState(linkError ? 'This link has expired or was already used. Try logging in, or ask for a new link.' : '')
+  const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
-  const [sentTo, setSentTo] = useState('')
+  const [confirming, setConfirming] = useState<{ email: string; sent: boolean } | null>(null)
   const go = (m: Mode) => { setMode(m); setError(''); setInfo('') }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -49,7 +79,8 @@ export default function Auth() {
     try {
       if (mode === 'login') {
         const { error } = await supabase.auth.signInWithPassword({ email: f.email, password: f.password })
-        if (error) throw error
+        if (error?.code === 'email_not_confirmed') setConfirming({ email: f.email, sent: false })
+        else if (error) throw error
       } else if (mode === 'signup') {
         const username = f.username.toLowerCase()
         if (!(await call<boolean>('username_available', { name: username }))) throw new Error('That username is taken')
@@ -58,7 +89,7 @@ export default function Auth() {
           options: { data: { username, display_name: f.display_name }, emailRedirectTo: location.origin },
         })
         if (error) throw error
-        if (!data.session) setSentTo(f.email)
+        if (!data.session) setConfirming({ email: f.email, sent: true })
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(f.email, { redirectTo: location.origin })
         if (error) throw error
@@ -67,15 +98,7 @@ export default function Auth() {
     } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
   }
 
-  if (sentTo) return (
-    <Shell title="Check your email">
-      <div role="status" className="space-y-3">
-        <p>We sent a confirmation link to <b className="break-words">{sentTo}</b>.</p>
-        <p>Open it in this browser to confirm your sign-up. If you can't find it, check your spam folder.</p>
-      </div>
-      <button className="mt-6 font-semibold text-brand" onClick={() => { setSentTo(''); go('login') }}>Back to log in</button>
-    </Shell>
-  )
+  if (confirming) return <ConfirmEmail {...confirming} onBack={() => { setConfirming(null); go('login') }} />
 
   return (
     <Shell title={{ login: 'Log in', signup: 'Create account', forgot: 'Reset password' }[mode]}>
