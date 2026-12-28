@@ -33,6 +33,18 @@ When someone confirms their account, the `welcome` Edge Function sends them "Wel
    select vault.create_secret('https://YOUR-PROJECT.supabase.co', 'project_url');
    ```
 
+## Notifications
+
+New messages are announced by the `push` Edge Function, to people who turned notifications on in their profile.
+
+1. Make a key pair: `npx web-push generate-vapid-keys`
+2. In **Edge Functions > Secrets**, add both as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Never share the private one.
+3. Put the public key in `.env` as `VITE_VAPID_PUBLIC_KEY`, then restart the app.
+4. Deploy the function: `npx supabase functions deploy push --no-verify-jwt --project-ref YOUR-PROJECT`
+5. If you skipped the welcome email, run its step 3 (`project_url`) now.
+
+They need `https`, or `localhost` while developing. On iPhone, people first add Adda to their home screen.
+
 ## Make yourself admin
 
 Sign up in the app, then run this in the SQL Editor with your username and reload the app:

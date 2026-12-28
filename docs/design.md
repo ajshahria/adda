@@ -12,7 +12,7 @@ Friends can form groups. All chats are stored in a database. One admin controls 
 - The admin can pick any account (or several) and restrict, suspend, restore or delete it.
 
 ## Not in version 1
-Voice/video calls, native apps, push notifications, end-to-end encryption.
+Voice/video calls, native apps, end-to-end encryption.
 
 ## Must not happen
 - A non-friend, blocked or restricted user gets a message through by calling the API directly.
@@ -29,6 +29,7 @@ Voice/video calls, native apps, push notifications, end-to-end encryption.
 | Friends | Request, then accept or decline. Unfriending or blocking stops messages, history stays. |
 | Groups | You can add only your own friends. The owner renames, adds and removes. If the owner leaves, the longest-standing member becomes owner. New members see messages from when they joined. |
 | Replies, reactions | Only on messages you can see, in chats you can write in. A quote is hidden from members who joined after the original. One reaction per person per message. |
+| Notifications | Off until turned on, per device. They show who wrote and in which chat, never the text. None for muted chats, suspended people or your own messages. Logging out turns them off on that device. |
 | Restricted | Can log in, read, leave groups, block and report. Cannot send, edit, add friends or make groups. Optional end date. |
 | Suspended | Locked out of everything until restored. Optional end date. |
 | Deleted | Account is removed. Their messages remain as "Deleted user". |
