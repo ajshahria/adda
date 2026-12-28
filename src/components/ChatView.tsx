@@ -9,6 +9,7 @@ import { Avatar, Modal, useUi } from './ui'
 import { GroupInfo } from './Groups'
 
 const PAGE = 50
+const drafts = new Map<string, string>() // unsent text, so switching chats does not lose it
 
 export function ChatImage({ path }: { path: string }) {
   const [url, setUrl] = useState('')
@@ -31,7 +32,8 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
   const [messages, setMessages] = useState<Message[]>()
   const [members, setMembers] = useState<Member[]>([])
   const [more, setMore] = useState(false)
-  const [text, setText] = useState('')
+  const draftKey = `${me.id}/${chat.id}`
+  const [text, setText] = useState(drafts.get(draftKey) ?? '')
   const [file, setFile] = useState<File | null>(null)
   const [editing, setEditing] = useState<Message | null>(null)
   const [reporting, setReporting] = useState<Message | null>(null)
@@ -91,6 +93,14 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
     else if (atBottom.current) el.scrollTop = el.scrollHeight
   }, [messages, typing, results])
 
+  // Grow the message box with its text
+  useLayoutEffect(() => {
+    const el = input.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + 2}px`
+  }, [text])
+
   useEffect(() => {
     const q = query.trim()
     if (!finding || q.length < 2) { setResults(null); return }
@@ -125,14 +135,15 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
     })
     setBusy(false)
     if (!ok) return
-    setText(''); setFile(null); setEditing(null)
-    if (input.current) input.current.style.height = 'auto'
+    if (!editing) drafts.delete(draftKey)
+    setText(drafts.get(draftKey) ?? ''); setFile(null); setEditing(null)
     input.current?.focus()
     void refresh()
   }
 
   function type(value: string) {
     setText(value)
+    if (!editing) drafts.set(draftKey, value)
     if (editing || Date.now() - lastTyped.current < 2000) return
     lastTyped.current = Date.now()
     void channel.current?.send({ type: 'broadcast', event: 'typing', payload: { id: me.id, name: me.display_name } })
@@ -210,14 +221,14 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
           {(editing || file) && (
             <p className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-ground px-3 py-1">
               <span className="truncate">{editing ? 'Editing message' : `Photo: ${file!.name}`}</span>
-              <button type="button" className="icon-btn" aria-label="Cancel" onClick={() => { if (editing) setText(''); setEditing(null); setFile(null) }}><X size={18} /></button>
+              <button type="button" className="icon-btn" aria-label="Cancel" onClick={() => { if (editing) setText(drafts.get(draftKey) ?? ''); setEditing(null); setFile(null) }}><X size={18} /></button>
             </p>
           )}
           <div className="flex items-end gap-2">
             {!editing && <label className="icon-btn mb-0.5 focus-within:outline-2 focus-within:outline-brand"><ImagePlus size={22} /><span className="sr-only">Add a photo</span>
               <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = '' }} /></label>}
             <textarea ref={input} rows={1} maxLength={4000} aria-label="Message" placeholder="Write a message" className="field max-h-36 resize-none" value={text}
-              onChange={(e) => { type(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${e.target.scrollHeight + 2}px` }}
+              onChange={(e) => type(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); void send() } }} />
             <button className="btn-main size-11 shrink-0 p-0" aria-label={editing ? 'Save edit' : 'Send'} disabled={busy || (!text.trim() && !file)}><SendHorizontal size={20} /></button>
           </div>
