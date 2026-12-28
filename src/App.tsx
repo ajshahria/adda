@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { call, configured, supabase, type Account } from './lib/api'
 import { useLiveConnection, useSignals } from './lib/live'
+import { logOut, syncPush } from './lib/push'
 import { dateTime, errorText } from './lib/format'
 import { UiProvider } from './components/ui'
 import { APP_NAME } from './config'
@@ -20,6 +21,7 @@ function Notice({ title, children }: { title: string; children: React.ReactNode 
 function Session({ userId }: { userId: string }) {
   const [account, setAccount] = useState<Account | null>(null)
   const [error, setError] = useState('')
+  const navigate = useNavigate()
 
   const load = useCallback(async () => {
     try {
@@ -38,6 +40,12 @@ function Session({ userId }: { userId: string }) {
     const t = setInterval(beat, 60_000)
     return () => clearInterval(t)
   }, [load])
+  useEffect(() => {
+    void syncPush().catch(() => {})
+    const opened = (e: MessageEvent) => { if (e.data?.open) navigate(e.data.open) } // a notification was clicked
+    navigator.serviceWorker?.addEventListener('message', opened)
+    return () => navigator.serviceWorker?.removeEventListener('message', opened)
+  }, [navigate])
 
   if (!account) {
     return error
@@ -49,7 +57,7 @@ function Session({ userId }: { userId: string }) {
       <Notice title="Your account is suspended">
         {account.reason && <p>Reason: {account.reason}</p>}
         <p className="text-muted">{account.until ? `It opens again on ${dateTime(account.until)}.` : 'An admin has to restore it.'}</p>
-        <button className="btn-soft" onClick={() => supabase.auth.signOut()}>Log out</button>
+        <button className="btn-soft" onClick={() => logOut('global')}>Log out</button>
       </Notice>
     )
   }

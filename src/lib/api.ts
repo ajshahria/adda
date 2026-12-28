@@ -33,7 +33,7 @@ export interface Person {
 export interface Conversation {
   id: string; kind: 'direct' | 'group'; title: string; avatar_path: string | null; other_id: string | null
   online: boolean; is_owner: boolean; can_send: boolean; unread: number
-  last_text: string | null; last_sender: string | null; last_at: string
+  last_text: string | null; last_sender: string | null; last_at: string; muted: boolean
 }
 export interface Message {
   id: number; sender_id: string | null; sender_name: string; sender_avatar: string | null

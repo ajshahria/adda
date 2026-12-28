@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
-import { LogOut, MessageCircle, ShieldCheck, Users, UsersRound } from 'lucide-react'
-import { call, supabase, type Account, type Conversation, type Person } from '../lib/api'
+import { BellOff, LogOut, MessageCircle, ShieldCheck, Users, UsersRound } from 'lucide-react'
+import { call, type Account, type Conversation, type Person } from '../lib/api'
 import { useSignals } from '../lib/live'
+import { logOut } from '../lib/push'
 import { dateTime, shortWhen } from '../lib/format'
 import { Avatar, useUi } from '../components/ui'
 import { APP_NAME } from '../config'
@@ -60,7 +61,7 @@ export default function Home({ me, reload }: { me: Account; reload: () => Promis
         <header className="flex items-center gap-1 px-4 pt-3 pb-1">
           <p className="mr-auto font-display text-2xl font-bold text-brand">{APP_NAME}</p>
           {me.is_admin && <Link to="/admin" className="icon-btn" aria-label="Admin panel" title="Admin panel"><ShieldCheck size={20} /></Link>}
-          <button className="icon-btn" aria-label="Log out" title="Log out" onClick={() => supabase.auth.signOut({ scope: 'local' })}><LogOut size={20} /></button>
+          <button className="icon-btn" aria-label="Log out" title="Log out" onClick={() => logOut('local')}><LogOut size={20} /></button>
           <button className="ml-1 rounded-full" aria-label="Your profile" onClick={() => setDialog('profile')}><Avatar name={me.display_name} path={me.avatar_path} size={36} /></button>
         </header>
         <div role="tablist" className="flex border-b border-line">
@@ -94,6 +95,7 @@ export default function Home({ me, reload }: { me: Account; reload: () => Promis
                       </span>
                       <span className="flex items-center justify-between gap-2">
                         <span className={`truncate ${Number(c.unread) ? 'font-semibold' : 'text-muted'}`}>{c.last_text ? `${c.last_sender === me.id ? 'You: ' : ''}${c.last_text}` : c.kind === 'group' ? 'New group' : 'Say hello'}</span>
+                        {c.muted && <BellOff size={16} className="ml-auto shrink-0 text-muted" aria-label="Muted" />}
                         {Number(c.unread) > 0 && <span className="rounded-full bg-sun px-2 text-sm font-semibold text-[#13231e]" aria-label={`${c.unread} unread`}>{c.unread}</span>}
                       </span>
                     </span>

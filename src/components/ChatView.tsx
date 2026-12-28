@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowLeft, Ellipsis, Flag, ImagePlus, Info, Pencil, Reply, Search, SendHorizontal, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, Bell, BellOff, Ellipsis, Flag, ImagePlus, Info, Pencil, Reply, Search, SendHorizontal, Trash2, X } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { call, chatImageUrl, supabase, uploadImage, type Account, type Conversation, type Member, type Message, type Person } from '../lib/api'
 import { useSignals } from '../lib/live'
@@ -221,6 +221,9 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
             {typingNames.length ? `${typingNames.join(', ')} typing…` : chat.kind === 'group' ? `${members.length} members` : chat.online ? 'Online' : ''}
           </p>
         </div>
+        <button className="icon-btn" aria-label={chat.muted ? 'Unmute notifications' : 'Mute notifications'} title={chat.muted ? 'Unmute notifications' : 'Mute notifications'}
+          onClick={() => run(async () => { await call('set_muted', { conv: chat.id, mute: !chat.muted }); onRead() }, chat.muted ? 'Notifications on for this chat' : 'Chat muted')}>
+          {chat.muted ? <BellOff size={20} /> : <Bell size={20} />}</button>
         <button className="icon-btn" aria-label="Search this chat" aria-pressed={finding} onClick={() => { setFinding(!finding); setQuery('') }}><Search size={20} /></button>
         {chat.kind === 'group' && <button className="icon-btn" aria-label="Group info" onClick={() => setInfo(true)}><Info size={20} /></button>}
       </header>

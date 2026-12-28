@@ -1,6 +1,34 @@
 import { useEffect, useState } from 'react'
 import { call, supabase, uploadImage, type Account } from '../lib/api'
+import { pushState, turnOffPush, turnOnPush, type PushState } from '../lib/push'
 import { Avatar, Modal, useUi } from './ui'
+
+function Notifications() {
+  const { run } = useUi()
+  const [state, setState] = useState<PushState>()
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { void pushState().then(setState) }, [])
+
+  async function toggle() {
+    setBusy(true)
+    await run(state === 'on' ? turnOffPush : turnOnPush, state === 'on' ? 'Notifications are off' : 'Notifications are on')
+    setState(await pushState())
+    setBusy(false)
+  }
+  if (!state || state === 'not set up') return null
+  return (
+    <section className="mt-5 border-t border-line pt-4">
+      <h3 className="font-semibold">Notifications on this device</h3>
+      <p className="mb-3 text-muted">
+        {state === 'install' ? 'On iPhone and iPad, tap Share, then Add to Home Screen. Open Adda from there to turn on notifications.'
+          : state === 'unsupported' ? 'This browser does not support notifications.'
+          : state === 'blocked' ? 'You blocked notifications for this site. Allow them in your browser settings, then open this page again.'
+          : 'Shows who wrote to you, never the message itself.'}
+      </p>
+      {(state === 'on' || state === 'off') && <button type="button" className="btn-soft w-full" disabled={busy} onClick={toggle}>{state === 'on' ? 'Turn off notifications' : 'Turn on notifications'}</button>}
+    </section>
+  )
+}
 
 export default function Profile({ me, onClose, onSaved }: { me: Account; onClose: () => void; onSaved: () => Promise<void> }) {
   const { run } = useUi()
@@ -40,6 +68,7 @@ export default function Profile({ me, onClose, onSaved }: { me: Account; onClose
         <p className="text-muted">Username: @{me.username}</p>
         <button className="btn-main w-full" disabled={busy || me.status !== 'active'}>Save</button>
       </form>
+      <Notifications />
     </Modal>
   )
 }
