@@ -52,7 +52,8 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
     const page = await call<Message[]>('get_messages', { conv: chat.id })
     setMessages((old) => {
       const latest = page.toReversed()
-      if (!old || !latest.length) return latest
+      if (!old?.length || !latest.length) return latest
+      if (latest[0].id > old[old.length - 1].id) return latest // missed over a page: "Load older" gets the rest
       return [...old.filter((m) => m.id < latest[0].id), ...latest]
     })
     setMore((m) => m || page.length === PAGE)
