@@ -48,7 +48,7 @@ let dm, group
 
 test('tables are closed to direct access', async () => {
   const { rows } = await db.query(`select tablename from pg_tables where schemaname = 'public'`)
-  assert.equal(rows.length, 11)
+  assert.equal(rows.length, 12)
   for (const { tablename } of rows) for (const who of [null, 'ana', 'boss']) {
     await refused(as(who, `select * from ${tablename}`), /permission denied/)
     await refused(as(who, `delete from ${tablename}`), /permission denied/)
@@ -293,6 +293,55 @@ test('welcome email: asked for once, when the account is confirmed', async () =>
   await db.query(`update vault.decrypted_secrets set decrypted_secret = 'broken'`)
   await confirm('ana') // a failed request must not stop someone confirming
   assert.ok((await db.query('select email_confirmed_at t from auth.users where id = $1', [ids.ana])).rows[0].t)
+})
+
+test('notifications: reach the other members once, unless muted or suspended', async () => {
+  const phone = 'https://fcm.googleapis.com/fcm/send/cat-phone', laptop = 'https://updates.push.services.mozilla.com/wpush/ben'
+  const say = async who => val(who, 'send_message', group, 'ping')
+  const asked = async () => (await db.query('delete from net.sent returning url, body')).rows
+  const claim = async id => (await db.query('select * from claim_push($1)', [id])).rows
+  await db.query(`update vault.decrypted_secrets set decrypted_secret = 'https://x.test'`); await asked()
+  await say('ben'); assert.deepEqual(await asked(), []) // nobody turned notifications on
+  for (const bad of ['https://evil.test/x', 'http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.test/x'])
+    await refused(call('cat', 'save_push_subscription', bad, 'key', 'secret'), /not supported/)
+  await call('cat', 'save_push_subscription', phone, 'key', 'secret')
+  await call('ben', 'save_push_subscription', laptop, 'key', 'secret')
+
+  const id = await say('ben')
+  assert.deepEqual(await asked(), [{ url: 'https://x.test/functions/v1/push', body: { message_id: Number(id) } }])
+  for (const who of [null, 'cat', 'boss']) {
+    await refused(call(who, 'claim_push', id), /permission denied/)
+    await refused(call(who, 'drop_push_subscriptions', [phone]), /permission denied/)
+  }
+  assert.deepEqual(await claim(id), [{ conversation_id: group, sender: 'BEN', group_name: 'Tea', endpoint: phone, p256dh: 'key', auth: 'secret' }])
+  assert.deepEqual(await claim(id), []) // only once
+
+  await refused(call('dan', 'set_muted', group, true), /Not a member/)
+  await call('cat', 'set_muted', group, true)
+  assert.equal((await call('cat', 'my_conversations')).find(c => c.id === group).muted, true)
+  assert.equal((await call('ben', 'my_conversations')).find(c => c.id === group).muted, false)
+  assert.deepEqual(await claim(await say('ben')), []); assert.deepEqual(await asked(), [])
+  await call('cat', 'set_muted', group, false)
+
+  const old = await say('ben')
+  await db.query(`update messages set created_at = now() - interval '1 hour' where id = $1`, [old])
+  assert.deepEqual(await claim(old), [])
+  const late = await say('ben')
+  await call('boss', 'admin_set_status', [ids.cat], 'suspended')
+  assert.deepEqual(await claim(late), [])
+  await call('boss', 'admin_set_status', [ids.cat], 'active')
+
+  await call('ben', 'remove_push_subscription', phone) // not ben's: stays
+  assert.equal((await claim(await say('ben'))).length, 1)
+  await call('ben', 'save_push_subscription', phone, 'key2', 'secret2') // same device, new login
+  assert.deepEqual(await claim(await say('ben')), [])
+  await call('ben', 'remove_push_subscription', phone)
+  await db.query('select drop_push_subscriptions($1)', [[laptop]])
+  assert.equal((await db.query('select 1 from push_subscriptions')).rows.length, 0)
+
+  await call('cat', 'save_push_subscription', phone, 'key', 'secret')
+  await db.query(`update vault.decrypted_secrets set decrypted_secret = 'broken'`)
+  assert.ok(await say('ben')) // a failed notification must not lose the message
 })
 
 test('deleting an account keeps the chat for the other person', async () => {
