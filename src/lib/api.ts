@@ -45,18 +45,34 @@ export interface Member {
   is_owner: boolean; last_read_at: string
 }
 
-const IMAGE_TYPES: Record<string, string> = {
-  'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+
+/** Fits a photo inside `max` pixels as a JPEG. This also drops hidden data such as where it was taken. */
+async function shrink(file: File, max: number): Promise<Blob> {
+  const photo = await createImageBitmap(file).catch(() => { throw new Error('This photo could not be opened') })
+  const scale = Math.min(1, max / Math.max(photo.width, photo.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(photo.width * scale))
+  canvas.height = Math.max(1, Math.round(photo.height * scale))
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#fff' // JPEG has no transparency
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(photo, 0, 0, canvas.width, canvas.height)
+  photo.close()
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85))
+  if (!blob) throw new Error('This photo could not be opened')
+  return blob
 }
 
 /** Uploads to `${folder}/<random>.<ext>` and returns the path. */
 export async function uploadImage(bucket: 'avatars' | 'chat-images', folder: string, file: File) {
-  const ext = IMAGE_TYPES[file.type]
-  if (!ext || (bucket === 'avatars' && ext === 'gif')) throw new Error('Use a JPG, PNG or WebP image')
-  const maxMb = bucket === 'avatars' ? 2 : 5
-  if (file.size > maxMb * 1024 * 1024) throw new Error(`Image must be under ${maxMb} MB`)
-  const path = `${folder}/${crypto.randomUUID()}.${ext}`
-  const { error } = await supabase.storage.from(bucket).upload(path, file, { contentType: file.type })
+  const gif = file.type === 'image/gif' // shrinking would stop the animation
+  if (!IMAGE_TYPES.includes(file.type) || (bucket === 'avatars' && gif)) throw new Error('Use a JPG, PNG or WebP image')
+  if (gif && file.size > 5 * 1024 * 1024) throw new Error('GIF must be under 5 MB')
+  const image = gif ? file : await shrink(file, bucket === 'avatars' ? 512 : 1600)
+  const path = `${folder}/${crypto.randomUUID()}.${gif ? 'gif' : 'jpg'}`
+  const { error } = await supabase.storage.from(bucket).upload(path, image, { contentType: image.type })
   if (error) throw new Error(error.message)
   return path
 }
