@@ -20,6 +20,19 @@ Built with React, TypeScript, Tailwind and Supabase (Postgres, Auth, Realtime, S
    (`http://localhost:5173` while developing) and add it to the redirect URLs.
 6. In **Realtime > Settings**, turn off "Allow public access".
 
+## Welcome email
+
+When someone confirms their account, the `welcome` Edge Function sends them "Welcome to Adda, <name>!" with Nodemailer.
+
+1. Deploy it: `npx supabase functions deploy welcome --no-verify-jwt --project-ref YOUR-PROJECT`
+2. In **Edge Functions > Secrets**, add `GMAIL_USER` (your Gmail address) and `GMAIL_APP_PASSWORD`
+   (a Google app password, not your normal password).
+3. In the SQL Editor, tell the database where the function is:
+
+   ```sql
+   select vault.create_secret('https://YOUR-PROJECT.supabase.co', 'project_url');
+   ```
+
 ## Make yourself admin
 
 Sign up in the app, then run this in the SQL Editor with your username and reload the app:
