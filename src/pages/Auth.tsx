@@ -39,6 +39,7 @@ export default function Auth() {
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sentTo, setSentTo] = useState('')
   const go = (m: Mode) => { setMode(m); setError(''); setInfo('') }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -57,7 +58,7 @@ export default function Auth() {
           options: { data: { username, display_name: f.display_name }, emailRedirectTo: location.origin },
         })
         if (error) throw error
-        if (!data.session) setInfo(`Check ${f.email} and open the link to finish signing up.`)
+        if (!data.session) setSentTo(f.email)
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(f.email, { redirectTo: location.origin })
         if (error) throw error
@@ -65,6 +66,16 @@ export default function Auth() {
       }
     } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
   }
+
+  if (sentTo) return (
+    <Shell title="Check your email">
+      <div role="status" className="space-y-3">
+        <p>We sent a confirmation link to <b className="break-words">{sentTo}</b>.</p>
+        <p>Open it in this browser to confirm your sign-up. If you can't find it, check your spam folder.</p>
+      </div>
+      <button className="mt-6 font-semibold text-brand" onClick={() => { setSentTo(''); go('login') }}>Back to log in</button>
+    </Shell>
+  )
 
   return (
     <Shell title={{ login: 'Log in', signup: 'Create account', forgot: 'Reset password' }[mode]}>
