@@ -48,7 +48,7 @@ let dm, group
 
 test('tables are closed to direct access', async () => {
   const { rows } = await db.query(`select tablename from pg_tables where schemaname = 'public'`)
-  assert.equal(rows.length, 10)
+  assert.equal(rows.length, 11)
   for (const { tablename } of rows) for (const who of [null, 'ana', 'boss']) {
     await refused(as(who, `select * from ${tablename}`), /permission denied/)
     await refused(as(who, `delete from ${tablename}`), /permission denied/)
@@ -141,6 +141,41 @@ test('groups: only friends can be added, only the owner manages', async () => {
   await refused(call('ana', 'remove_group_member', dm, ids.ana), /Not a member of this group/)
 })
 
+test('replies: only to a message you can see, in the same chat', async () => {
+  const see = async (who, id) => (await call(who, 'get_messages', group)).find(m => m.id === id)
+  const early = (await call('ana', 'get_messages', group)).find(m => m.body === 'before cat').id
+  const elsewhere = (await call('ben', 'get_messages', dm))[0].id
+  await refused(call('ben', 'send_message', group, 'x', null, elsewhere), /cannot reply/)
+  await refused(call('cat', 'send_message', group, 'x', null, early), /cannot reply/) // sent before cat joined
+  const id = await val('ben', 'send_message', group, 'me too', null, early)
+  const ben = await see('ben', id), cat = await see('cat', id)
+  assert.equal(ben.reply_to, early); assert.equal(ben.reply_name, 'ANA'); assert.equal(ben.reply_body, 'before cat')
+  assert.equal(cat.reply_to, early); assert.equal(cat.reply_name, null); assert.equal(cat.reply_body, null)
+  const answer = await val('cat', 'send_message', group, 'why?', null, id)
+  await call('ben', 'delete_message', id)
+  assert.equal((await see('cat', answer)).reply_body, 'Message deleted')
+  await refused(call('cat', 'send_message', group, 'x', null, id), /cannot reply/)
+})
+
+test('reactions: one per person, only on messages you can see', async () => {
+  const all = await call('ana', 'get_messages', group)
+  const id = all.find(m => m.body === 'hi cat').id, early = all.find(m => m.body === 'before cat').id
+  const seen = async who => (await call(who, 'get_messages', group)).find(m => m.id === id).reactions
+  assert.deepEqual(await seen('ana'), [])
+  await refused(call('dan', 'toggle_reaction', id, '👍'), /cannot react/)
+  await refused(call('cat', 'toggle_reaction', early, '👍'), /cannot react/)
+  await refused(call('cat', 'toggle_reaction', id, 'rude'), /reactions_emoji_check/)
+  await call('cat', 'toggle_reaction', id, '👍'); await call('ben', 'toggle_reaction', id, '👍')
+  assert.deepEqual(await seen('ana'), [{ emoji: '👍', count: 2, mine: false }])
+  await call('cat', 'toggle_reaction', id, '😂') // replaces the first one
+  assert.deepEqual((await seen('cat')).find(r => r.mine), { emoji: '😂', count: 1, mine: true })
+  await call('cat', 'toggle_reaction', id, '😂') // same again removes it
+  assert.deepEqual(await seen('cat'), [{ emoji: '👍', count: 1, mine: false }])
+  const gone = await val('ben', 'send_message', group, 'oops')
+  await call('ben', 'delete_message', gone)
+  await refused(call('cat', 'toggle_reaction', gone, '👍'), /cannot react/)
+})
+
 test('owner leaving hands over the group; a removed member loses access', async () => {
   await call('ana', 'remove_group_member', group, ids.ana)
   assert.equal((await call('ana', 'get_messages', group)).length, 0)
@@ -163,7 +198,7 @@ test('restricted: can read, cannot write or reach people', async () => {
   assert.equal((await val('cat', 'my_account')).status, 'restricted')
   assert.ok((await call('ana', 'get_messages', dm)).length > 0)
   for (const p of [['send_message', dm, 'x'], ['send_friend_request', ids.dan], ['create_group', 'g', []],
-    ['update_profile', 'n', null], ['edit_message', 1, 'x']])
+    ['update_profile', 'n', null], ['edit_message', 1, 'x'], ['toggle_reaction', 1, '👍']])
     await refused(call('ana', ...p), /restricted/)
   await db.query(`update account_limits set until = now() - interval '1 minute' where user_id = $1`, [ids.ana])
   await call('ana', 'send_message', dm, 'restriction expired')
