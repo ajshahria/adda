@@ -39,6 +39,9 @@ export interface Message {
   id: number; sender_id: string | null; sender_name: string; sender_avatar: string | null
   body: string; image_path: string | null; created_at: string; edited_at: string | null
   deleted: boolean; removed_by_admin: boolean
+  /** reply_name is null when you cannot see the original, for example from before you joined. */
+  reply_to: number | null; reply_name: string | null; reply_body: string | null
+  reactions: { emoji: string; count: number; mine: boolean }[]
 }
 export interface Member {
   id: string; username: string; display_name: string; avatar_path: string | null

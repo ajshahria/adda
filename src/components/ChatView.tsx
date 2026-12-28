@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Flag, ImagePlus, Info, Pencil, Search, SendHorizontal, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, Ellipsis, Flag, ImagePlus, Info, Pencil, Reply, Search, SendHorizontal, Trash2, X } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { call, chatImageUrl, supabase, uploadImage, type Account, type Conversation, type Member, type Message, type Person } from '../lib/api'
 import { useSignals } from '../lib/live'
@@ -9,6 +9,7 @@ import { Avatar, Modal, useUi } from './ui'
 import { GroupInfo } from './Groups'
 
 const PAGE = 50
+const EMOJI = ['👍', '❤️', '😂', '😮', '😢', '🙏'] // the database accepts only these
 const drafts = new Map<string, string>() // unsent text, so switching chats does not lose it
 
 export function ChatImage({ path }: { path: string }) {
@@ -25,6 +26,16 @@ export function ChatImage({ path }: { path: string }) {
     : <span className="block h-56 w-48 rounded-lg bg-black/10" />
 }
 
+/** Message text with web addresses as links. */
+function Linked({ text }: { text: string }) {
+  return text.split(/(https?:\/\/\S+)/).map((part, i) => {
+    if (i % 2 === 0) return part
+    let url = part.replace(/[.,!?;:'"”’।\]}]+$/, '') // punctuation after a link is not part of it
+    if (url.endsWith(')') && !url.includes('(')) url = url.slice(0, -1)
+    return <span key={i}><a href={url} target="_blank" rel="noreferrer" className="break-all underline">{url}</a>{part.slice(url.length)}</span>
+  })
+}
+
 interface Props { chat: Conversation; me: Account; friends: Person[]; onRead: () => void }
 
 export default function ChatView({ chat, me, friends, onRead }: Props) {
@@ -36,6 +47,10 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
   const [text, setText] = useState(drafts.get(draftKey) ?? '')
   const [file, setFile] = useState<File | null>(null)
   const [editing, setEditing] = useState<Message | null>(null)
+  const [replying, setReplying] = useState<Message | null>(null)
+  const [menu, setMenu] = useState<number | null>(null) // message whose actions are open
+  const [newFrom, setNewFrom] = useState<number | null>(null) // first message under the "New messages" line
+  const [away, setAway] = useState(false) // scrolled up from the newest message
   const [reporting, setReporting] = useState<Message | null>(null)
   const [info, setInfo] = useState(false)
   const [typing, setTyping] = useState<Record<string, string>>({})
@@ -49,9 +64,19 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
   const keepFrom = useRef<number | null>(null)
   const channel = useRef<RealtimeChannel | null>(null)
   const lastTyped = useRef(0)
+  const unread = useRef(Number(chat.unread)) // when the chat was opened
+  const newLine = useRef<HTMLParagraphElement>(null)
+  const showNewLine = useRef(false)
+  const menuBox = useRef<HTMLDivElement>(null)
 
   const refresh = useCallback(() => run(async () => {
     const page = await call<Message[]>('get_messages', { conv: chat.id })
+    if (unread.current) {
+      const theirs = page.filter((m) => m.sender_id !== me.id && !m.deleted) // newest first
+      setNewFrom((theirs[unread.current - 1] ?? theirs.at(-1))?.id ?? null)
+      unread.current = 0
+      showNewLine.current = true
+    }
     setMessages((old) => {
       const latest = page.toReversed()
       if (!old?.length || !latest.length) return latest
@@ -60,7 +85,7 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
     })
     setMore((m) => m || page.length === PAGE)
     if (document.visibilityState === 'visible') { await call('mark_read', { conv: chat.id }); onRead() }
-  }), [chat.id, onRead, run])
+  }), [chat.id, me.id, onRead, run])
   const loadMembers = useCallback(() => run(async () => setMembers(await call<Member[]>('conversation_members', { conv: chat.id }))), [chat.id, run])
 
   useEffect(() => { void refresh(); void loadMembers() }, [refresh, loadMembers])
@@ -89,9 +114,15 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el) return
-    if (keepFrom.current !== null) { el.scrollTop = el.scrollHeight - keepFrom.current; keepFrom.current = null }
+    if (showNewLine.current && newLine.current) {
+      showNewLine.current = false
+      el.scrollTop += newLine.current.getBoundingClientRect().top - el.getBoundingClientRect().top - 16
+      atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    } else if (keepFrom.current !== null) { el.scrollTop = el.scrollHeight - keepFrom.current; keepFrom.current = null }
     else if (atBottom.current) el.scrollTop = el.scrollHeight
   }, [messages, typing, results])
+
+  useLayoutEffect(() => { menuBox.current?.scrollIntoView({ block: 'nearest' }) }, [menu])
 
   // Grow the message box with its text
   useLayoutEffect(() => {
@@ -120,6 +151,19 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
     setMore(page.length === PAGE)
   })
 
+  /** Reloads one message, which may be older than the page `refresh` loads. */
+  const reload = (id: number) => run(async () => {
+    const [fresh] = await call<Message[]>('get_messages', { conv: chat.id, before_id: id + 1 })
+    const swap = (list: Message[]) => list.map((m) => (m.id === fresh?.id ? fresh : m))
+    setMessages((old) => old && swap(old))
+    setResults((old) => old && swap(old))
+  })
+
+  async function react(m: Message, icon: string) {
+    setMenu(null)
+    if (await run(() => call('toggle_reaction', { msg: m.id, icon }))) void reload(m.id)
+  }
+
   async function send(e?: React.FormEvent) {
     e?.preventDefault()
     const body = text.trim()
@@ -129,16 +173,17 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
       if (editing) await call('edit_message', { msg: editing.id, new_body: body })
       else {
         const image = file ? await uploadImage('chat-images', `${chat.id}/${me.id}`, file) : null
-        await call('send_message', { conv: chat.id, body, image })
+        await call('send_message', { conv: chat.id, body, image, reply: replying?.id ?? null })
         atBottom.current = true
+        setNewFrom(null)
       }
     })
     setBusy(false)
     if (!ok) return
     if (!editing) drafts.delete(draftKey)
-    setText(drafts.get(draftKey) ?? ''); setFile(null); setEditing(null)
+    setText(drafts.get(draftKey) ?? ''); setFile(null); setEditing(null); setReplying(null)
     input.current?.focus()
-    void refresh()
+    void (editing ? reload(editing.id) : refresh())
   }
 
   function type(value: string) {
@@ -150,12 +195,13 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
   }
 
   async function remove(m: Message) {
+    setMenu(null)
     if (!(await confirm('Delete this message?', 'It will be removed for everyone in the chat.', 'Delete'))) return
     await run(async () => {
       await call('delete_message', { msg: m.id })
       if (m.image_path) void supabase.storage.from('chat-images').remove([m.image_path])
     })
-    void refresh()
+    void reload(m.id)
   }
 
   const others = members.filter((m) => m.id !== me.id)
@@ -181,7 +227,7 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
       {finding && <div className="border-b border-line bg-panel p-3"><input autoFocus className="field" type="search" aria-label="Search messages" placeholder="Search messages" value={query} onChange={(e) => setQuery(e.target.value)} /></div>}
 
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
-        onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }}>
+        onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; setAway(!atBottom.current) }}>
         {results?.length === 0 && <p className="text-center text-muted">No messages match “{query.trim()}”.</p>}
         {!results && more && <div className="mb-4 text-center"><button className="btn-soft" onClick={older}>Load older messages</button></div>}
         {shown?.length === 0 && !results && <p className="pt-10 text-center text-muted">No messages yet. Say hello.</p>}
@@ -193,31 +239,64 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
           return (
             <li key={m.id}>
               {newDay && <p className="my-4 text-center text-sm font-semibold text-muted">{dayLabel(m.created_at)}</p>}
+              {!results && m.id === newFrom && <p ref={newLine} className="my-4 flex items-center gap-3 text-sm font-semibold text-brand before:h-px before:flex-1 before:bg-brand after:h-px after:flex-1 after:bg-brand">New messages</p>}
               <div className={`group flex items-end gap-2 ${mine ? 'flex-row-reverse' : ''} ${startsRun ? 'mt-3' : 'mt-0.5'}`}>
-                {chat.kind === 'group' && !mine && <span className="w-8 self-start">{startsRun && <Avatar name={m.sender_name} path={m.sender_avatar} size={32} />}</span>}
+                {chat.kind === 'group' && !mine && <span className="w-8 shrink-0 self-start">{startsRun && <Avatar name={m.sender_name} path={m.sender_avatar} size={32} />}</span>}
                 <div className={`max-w-[min(34rem,78%)] rounded-2xl px-3.5 py-2 ${m.deleted ? 'border border-line text-muted italic' : mine ? 'rounded-br-sm bg-mine text-white' : 'rounded-bl-sm bg-panel'}`}>
                   {chat.kind === 'group' && !mine && startsRun && <p className="text-sm font-semibold text-brand not-italic">{m.sender_name}</p>}
+                  {m.reply_to && !m.deleted && (
+                    <p className={`my-1 border-l-2 pl-2 text-sm ${mine ? 'border-white/60 text-white/80' : 'border-brand text-muted'}`}>
+                      {m.reply_name === null ? 'Reply to a message from before you joined' : <><b className="block truncate">{m.reply_name}</b><span className="line-clamp-2 break-words">{m.reply_body}</span></>}
+                    </p>
+                  )}
                   {m.image_path && <div className="my-1"><ChatImage path={m.image_path} /></div>}
-                  <p className="break-words whitespace-pre-wrap">{m.deleted ? (m.removed_by_admin ? 'Removed by an admin' : 'Message deleted') : m.body}</p>
+                  <p className="break-words whitespace-pre-wrap">{m.deleted ? (m.removed_by_admin ? 'Removed by an admin' : 'Message deleted') : <Linked text={m.body} />}</p>
                   <p className={`text-right text-xs ${mine && !m.deleted ? 'text-white/80' : 'text-muted'}`} title={dateTime(m.created_at)}>{m.edited_at && !m.deleted && 'Edited, '}{time(m.created_at)}</p>
                 </div>
                 {!m.deleted && (
-                  <span className="flex shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-70">
-                    {mine ? <>
-                      {chat.can_send && m.body && <button className="icon-btn size-8" aria-label="Edit message" onClick={() => { setEditing(m); setFile(null); setText(m.body); input.current?.focus() }}><Pencil size={16} /></button>}
-                      <button className="icon-btn size-8" aria-label="Delete message" onClick={() => remove(m)}><Trash2 size={16} /></button>
-                    </> : m.sender_id && <button className="icon-btn size-8" aria-label="Report message" onClick={() => setReporting(m)}><Flag size={16} /></button>}
+                  <span className={`flex shrink-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-70 ${menu === m.id ? '' : 'opacity-0'}`}>
+                    {chat.can_send && <button className="icon-btn size-8" aria-label="Reply" title="Reply" onClick={() => { if (editing) setText(drafts.get(draftKey) ?? ''); setEditing(null); setReplying(m); setMenu(null); input.current?.focus() }}><Reply size={16} /></button>}
+                    <button className="icon-btn size-8" aria-label="React and more" title="React and more" aria-expanded={menu === m.id} onClick={() => setMenu(menu === m.id ? null : m.id)}><Ellipsis size={16} /></button>
                   </span>
                 )}
               </div>
+              {menu === m.id && !m.deleted && (
+                <div ref={menuBox} className={`mt-1 flex ${mine ? 'justify-end' : ''}`}>
+                  <span className="flex flex-wrap items-center rounded-lg border border-line bg-panel p-1">
+                    {chat.can_send && EMOJI.map((icon) => <button key={icon} className="icon-btn size-9 text-xl" aria-label={`React with ${icon}`} onClick={() => react(m, icon)}>{icon}</button>)}
+                    {mine ? <>
+                      {chat.can_send && m.body && <button className="icon-btn size-9" aria-label="Edit message" title="Edit" onClick={() => { setMenu(null); setReplying(null); setEditing(m); setFile(null); setText(m.body); input.current?.focus() }}><Pencil size={16} /></button>}
+                      <button className="icon-btn size-9" aria-label="Delete message" title="Delete" onClick={() => remove(m)}><Trash2 size={16} /></button>
+                    </> : m.sender_id && <button className="icon-btn size-9" aria-label="Report message" title="Report" onClick={() => { setMenu(null); setReporting(m) }}><Flag size={16} /></button>}
+                  </span>
+                </div>
+              )}
+              {m.reactions.length > 0 && (
+                <p className={`mt-1 flex flex-wrap gap-1 ${mine ? 'justify-end' : chat.kind === 'group' ? 'ml-10' : ''}`}>{m.reactions.map((r) => (
+                  <button key={r.emoji} disabled={!chat.can_send} aria-pressed={r.mine} aria-label={`${r.emoji} ${r.count}`} onClick={() => react(m, r.emoji)}
+                    className={`rounded-full border px-2 py-0.5 text-sm ${r.mine ? 'border-brand bg-brand/15' : 'border-line bg-panel'}`}>{r.emoji} {r.count}</button>
+                ))}</p>
+              )}
               {!results && m === lastMine && seenBy > 0 && <p className="mt-0.5 text-right text-xs text-muted">{chat.kind === 'group' ? `Seen by ${seenBy}` : 'Seen'}</p>}
             </li>
           )
         })}</ol>
+        {away && !results && (
+          <div className="sticky bottom-0 h-0">
+            <button className="absolute right-0 bottom-0 grid size-11 place-items-center rounded-full border border-line bg-panel text-brand shadow-lg" aria-label="Jump to latest" title="Jump to latest"
+              onClick={() => { const el = scroller.current!; el.scrollTop = el.scrollHeight }}><ArrowDown size={20} /></button>
+          </div>
+        )}
       </div>
 
       {chat.can_send ? (
         <form onSubmit={send} className="border-t border-line bg-panel p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {replying && (
+            <p className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-ground px-3 py-1">
+              <span className="truncate">Replying to <b>{replying.sender_id === me.id ? 'yourself' : replying.sender_name}</b>: {replying.body || 'Photo'}</span>
+              <button type="button" className="icon-btn" aria-label="Cancel reply" onClick={() => setReplying(null)}><X size={18} /></button>
+            </p>
+          )}
           {(editing || file) && (
             <p className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-ground px-3 py-1">
               <span className="truncate">{editing ? 'Editing message' : `Photo: ${file!.name}`}</span>
@@ -229,6 +308,11 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
               <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = '' }} /></label>}
             <textarea ref={input} rows={1} maxLength={4000} aria-label="Message" placeholder="Write a message" className="field max-h-36 resize-none" value={text}
               onChange={(e) => type(e.target.value)}
+              onPaste={(e) => {
+                const image = [...e.clipboardData.files].find((f) => f.type.startsWith('image/'))
+                if (!image || editing || e.clipboardData.types.includes('text/plain')) return // Word and Excel also add a picture of copied text
+                e.preventDefault(); setFile(image)
+              }}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); void send() } }} />
             <button className="btn-main size-11 shrink-0 p-0" aria-label={editing ? 'Save edit' : 'Send'} disabled={busy || (!text.trim() && !file)}><SendHorizontal size={20} /></button>
           </div>
