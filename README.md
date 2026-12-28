@@ -6,7 +6,7 @@ Built with React, TypeScript, Tailwind and Supabase (Postgres, Auth, Realtime, S
 ## Set up
 
 1. Create a project at [supabase.com](https://supabase.com/dashboard).
-2. Open **SQL Editor**, paste all of `supabase/migrations/20261227000000_init.sql`, and run it once.
+2. Open **SQL Editor** and run each file in `supabase/migrations/` once, in order.
 3. Copy `.env.example` to `.env` and fill in the project URL and publishable key (Project Settings > API Keys).
    Never put the secret or service_role key here.
 4. Start it (Node 22 or newer):

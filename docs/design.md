@@ -28,6 +28,7 @@ Voice/video calls, native apps, push notifications, end-to-end encryption.
 |---|---|
 | Friends | Request, then accept or decline. Unfriending or blocking stops messages, history stays. |
 | Groups | You can add only your own friends. The owner renames, adds and removes. If the owner leaves, the longest-standing member becomes owner. New members see messages from when they joined. |
+| Replies, reactions | Only on messages you can see, in chats you can write in. A quote is hidden from members who joined after the original. One reaction per person per message. |
 | Restricted | Can log in, read, leave groups, block and report. Cannot send, edit, add friends or make groups. Optional end date. |
 | Suspended | Locked out of everything until restored. Optional end date. |
 | Deleted | Account is removed. Their messages remain as "Deleted user". |
