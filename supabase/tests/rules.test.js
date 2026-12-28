@@ -277,6 +277,24 @@ test('sending too fast is stopped', async () => {
   await refused((async () => { for (let i = 0; i < 25; i++) await call('ana', 'send_message', dm, 'x' + i) })(), /too fast/)
 })
 
+test('welcome email: asked for once, when the account is confirmed', async () => {
+  const confirm = who => db.query('update auth.users set email_confirmed_at = now() where id = $1', [ids[who]])
+  const sent = async () => (await db.query('select url, body from net.sent')).rows
+  const claim = async who => (await db.query('select * from claim_welcome($1)', [ids[who]])).rows
+  await confirm('cat') // no project_url saved yet: nothing to call, but confirming still works
+  assert.deepEqual(await sent(), [])
+  await db.query(`insert into vault.decrypted_secrets values ('project_url', 'https://x.test')`)
+  assert.deepEqual(await claim('dan'), []) // not confirmed
+  await confirm('dan'); await confirm('dan')
+  assert.deepEqual(await sent(), [{ url: 'https://x.test/functions/v1/welcome', body: { user_id: ids.dan } }])
+  for (const who of [null, 'dan', 'boss']) await refused(call(who, 'claim_welcome', ids.dan), /permission denied/)
+  assert.deepEqual(await claim('dan'), [{ email: 'dan@x.test', display_name: 'DAN', username: 'dan' }])
+  assert.deepEqual(await claim('dan'), []) // only once
+  await db.query(`update vault.decrypted_secrets set decrypted_secret = 'broken'`)
+  await confirm('ana') // a failed request must not stop someone confirming
+  assert.ok((await db.query('select email_confirmed_at t from auth.users where id = $1', [ids.ana])).rows[0].t)
+})
+
 test('deleting an account keeps the chat for the other person', async () => {
   await call('boss', 'admin_delete_user', ids.ben)
   const [c] = await call('ana', 'my_conversations')
