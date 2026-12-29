@@ -32,7 +32,7 @@ Voice/video calls, native apps, end-to-end encryption.
 | Notifications | Off until turned on, per device. They show who wrote and in which chat, never the text. None for muted chats, suspended people or your own messages. Logging out turns them off on that device. |
 | Restricted | Can log in, read, leave groups, block and report. Cannot send, edit, add friends or make groups. Optional end date. |
 | Suspended | Locked out of everything until restored. Optional end date. |
-| Deleted | Account is removed. Their messages remain as "Deleted user". |
+| Deleted | By an admin, or by the person themselves after typing their username. Account is removed. Their messages remain as "Deleted user". Admin accounts cannot be deleted in the app. |
 | Admin | Sees only reported messages plus 10 messages either side. Opening one is logged. Admins cannot act on admins. |
 
 ## Build decisions (Claude's calls)

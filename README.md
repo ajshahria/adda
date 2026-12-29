@@ -3,6 +3,31 @@
 A messaging app: accounts, friend requests, one-to-one and group chat, photos, and an admin panel.
 Built with React, TypeScript, Tailwind and Supabase (Postgres, Auth, Realtime, Storage).
 
+![A group chat with replies and reactions](docs/screenshots/chat.png)
+
+| On a phone | Admin panel |
+|---|---|
+| <img src="docs/screenshots/phone.png" alt="The same chat on a phone" width="260"> | <img src="docs/screenshots/admin.png" alt="Admin panel with the list of users" width="560"> |
+
+## What it does
+
+- Friends first: you can only message people who accepted your request.
+- Groups, replies, reactions, photos, links, search, typing and "seen".
+- Notifications that show who wrote, never the message. Any chat can be muted. Installs on a phone.
+- Admins can restrict, suspend or delete accounts, but can read a message only after someone reports it.
+- Anyone can delete their own account.
+
+## How it works
+
+- **The database enforces the rules, not the screens.** Every table is closed. The app can only call Postgres
+  functions, and each one checks who is calling, so skipping the interface gains nothing.
+- **Live updates carry no private data.** Realtime only says "this chat changed". The app then fetches the
+  messages through the same checked functions.
+- **Emails and notifications can't be abused.** Two small Edge Functions send them. Their addresses are public, so
+  they ask the database who should get what, and the database answers once per account or message.
+- **Every push is tested** on GitHub: the build, the database rules including refused attempts, and two people
+  signing up, becoming friends and chatting in real browsers on a temporary Supabase.
+
 ## Set up
 
 1. Create a project at [supabase.com](https://supabase.com/dashboard).
@@ -19,6 +44,8 @@ Built with React, TypeScript, Tailwind and Supabase (Postgres, Auth, Realtime, S
 5. In **Authentication > URL Configuration**, set the Site URL to your app's address
    (`http://localhost:5173` while developing) and add it to the redirect URLs.
 6. In **Realtime > Settings**, turn off "Allow public access".
+7. In the **Authentication** settings for email, turn on "Require current password when changing password".
+   Reset links from "Forgot password?" still work.
 
 ## Welcome email
 
@@ -63,9 +90,9 @@ A shield icon appears at the top. Nobody can become admin through the app itself
 
 ## Deploy
 
-Run `npm run build` and host `dist/` on Vercel, Netlify or Cloudflare Pages, with the two
-values from `.env` set as environment variables. Routing files for Vercel and Netlify are included.
-Then update the Site URL from step 5.
+1. Push the project to GitHub and import it in Vercel (Netlify and Cloudflare Pages work too).
+2. Add the values from `.env` as environment variables, then deploy.
+3. Set the Site URL from step 5 to the live address, and add it to the redirect URLs.
 
 ## Security
 
@@ -75,5 +102,16 @@ calling. `npm run test:db` proves the rules against a local Postgres (15 or newe
 ```bash
 PGHOST=localhost PGUSER=postgres PGPASSWORD=... npm run test:db
 ```
+
+The two-person browser test needs Docker. It refuses to run against a real project:
+
+```bash
+npx supabase start
+npx supabase status -o env --override-name api.url=VITE_SUPABASE_URL --override-name auth.publishable_key=VITE_SUPABASE_PUBLISHABLE_KEY > .env.production.local
+npx playwright install chromium
+npm run test:e2e
+```
+
+Delete `.env.production.local` afterwards, or your next build will point at the test Supabase.
 
 The design and its reasoning are in `docs/design.md`.
