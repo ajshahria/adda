@@ -61,4 +61,5 @@ jobs:
           version=$(jq -r .version package.json)
           until curl -s https://adda-roan-sigma.vercel.app/version.json | jq -e --arg v "$version" '.version == $v'; do sleep 10; done
       # A public address. It checks the live version itself and never announces one twice.
-      - run: curl -sS --fail-with-body -X POST https://wypcgvigyzvntspudaet.supabase.co/functions/v1/push -H 'Content-Type: application/json' -d '{"release":true}'
+      - run: |
+          curl -sS --fail-with-body -X POST https://wypcgvigyzvntspudaet.supabase.co/functions/v1/push -H 'Content-Type: application/json' -d '{"release":true}'
