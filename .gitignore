@@ -1,6 +1,8 @@
 node_modules
 dist
 .env
+CLAUDE.md
+plan.md
 .env.local
 .env.*.local
 test-results
