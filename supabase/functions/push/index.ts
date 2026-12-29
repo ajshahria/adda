@@ -35,7 +35,7 @@ async function newMessage(msg: unknown): Promise<[Device, Note][]> {
 /** Reads the version from the live app, so a caller cannot make one up. */
 async function newVersion(): Promise<[Device, Note][]> {
   const { version, whatsNew } = await (await fetch(`${appUrl}/version.json`)).json()
-  return (await claim<Device>('claim_release', { ver: version })).map((d) => [d, { title: `Adda ${version} is here`, body: whatsNew, url: '/' }])
+  return (await claim<Device>('claim_release', { ver: version })).map((d) => [d, { title: `Adda ${version} is here`, body: whatsNew, url: '/whats-new' }])
 }
 
 Deno.serve(async (req) => {

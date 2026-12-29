@@ -368,6 +368,26 @@ test('inbox: pinned chats come first for me only, and my last message shows when
   await db.query('delete from conversations where id = any ($1)', [[old, busy]])
 })
 
+test('profile: people I chat with see my "About", and friends are told when I change it', async () => {
+  const told = async () => (await db.query(`delete from realtime.messages where event = 'changed' returning topic, payload ->> 'kind' kind`)).rows.map(r => `${r.topic} ${r.kind}`).sort()
+  const about = async () => (await call('ben', 'conversation_members', dm)).find(m => m.id === ids.ana).about
+  assert.equal((await val('ana', 'my_account')).about, '')
+  await told()
+  await call('ana', 'update_profile', 'ANA', null, '  Tea first  ')
+  const heard = await told()
+  assert.ok(heard.includes(`user:${ids.ana} account`)); assert.ok(heard.includes(`user:${ids.ben} friends`))
+  assert.ok(!heard.some(t => t.includes(ids.dan))) // not a friend
+  assert.equal((await val('ana', 'my_account')).about, 'Tea first'); assert.equal(await about(), 'Tea first')
+  await call('ana', 'update_profile', 'ANA', null) // an app from before "About" leaves it alone
+  assert.equal(await about(), 'Tea first')
+  await refused(call('ana', 'update_profile', 'ANA', null, 'x'.repeat(140)), /139/)
+  await refused(call('ana', 'update_profile', 'ANA', ids.ben + '/x.jpg', ''), /Invalid photo/)
+  await refused(call(null, 'update_profile', 'X', null, ''), /permission denied/)
+  assert.equal((await call('dan', 'conversation_members', dm)).length, 0)
+  await call('ana', 'update_profile', 'ANA', null, '')
+  assert.equal(await about(), '')
+})
+
 test('a new version is announced once, to every device except suspended accounts', async () => {
   const claim = async v => (await db.query('select endpoint from claim_release($1) order by 1', [v])).rows.map(r => r.endpoint)
   const [ben, cat] = ['https://fcm.googleapis.com/fcm/send/ben-v', 'https://fcm.googleapis.com/fcm/send/cat-v']
