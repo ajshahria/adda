@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowLeft, Bell, BellOff, Ellipsis, Flag, ImagePlus, Info, Pencil, Reply, Search, SendHorizontal, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, Bell, BellOff, Ellipsis, EllipsisVertical, Flag, ImagePlus, Info, Pencil, Pin, PinOff, Reply, Search, SendHorizontal, Trash2, X } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { call, chatImageUrl, supabase, uploadImage, type Account, type Conversation, type Member, type Message, type Person } from '../lib/api'
-import { useSignals } from '../lib/live'
+import { useNewest, useSignals } from '../lib/live'
 import { dateTime, dayLabel, time } from '../lib/format'
 import { Avatar, Modal, useUi } from './ui'
 import { GroupInfo } from './Groups'
 
 const PAGE = 50
 const EMOJI = ['👍', '❤️', '😂', '😮', '😢', '🙏'] // the database accepts only these
-const drafts = new Map<string, string>() // unsent text, so switching chats does not lose it
+export const drafts = new Map<string, string>() // unsent text, so switching chats does not lose it
 
 export function ChatImage({ path }: { path: string }) {
   const [url, setUrl] = useState('')
@@ -91,9 +91,12 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
   const newLine = useRef<HTMLParagraphElement>(null)
   const showNewLine = useRef(false)
   const menuBox = useRef<HTMLDivElement>(null)
+  const newestPage = useNewest()
+  const newest = useRef(0) // id of the newest message loaded
 
   const refresh = useCallback(() => run(async () => {
-    const page = await call<Message[]>('get_messages', { conv: chat.id })
+    const page = await newestPage(() => call<Message[]>('get_messages', { conv: chat.id }))
+    if (!page) return
     if (unread.current) {
       const theirs = page.filter((m) => m.sender_id !== me.id && !m.deleted) // newest first
       setNewFrom((theirs[unread.current - 1] ?? theirs.at(-1))?.id ?? null)
@@ -106,9 +109,10 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
       if (latest[0].id > old[old.length - 1].id) return latest // missed over a page: "Load older" gets the rest
       return [...old.filter((m) => m.id < latest[0].id), ...latest]
     })
-    setMore((m) => m || page.length === PAGE)
+    if (page.length && page.at(-1)!.id > newest.current) setMore(page.length === PAGE) // first load, or missed over a page
+    newest.current = Math.max(newest.current, page[0]?.id ?? 0)
     if (document.visibilityState === 'visible') { await call('mark_read', { conv: chat.id }); onRead() }
-  }), [chat.id, me.id, onRead, run])
+  }), [chat.id, me.id, onRead, run, newestPage])
   const loadMembers = useCallback(() => run(async () => setMembers(await call<Member[]>('conversation_members', { conv: chat.id }))), [chat.id, run])
 
   useEffect(() => { void refresh(); void loadMembers() }, [refresh, loadMembers])
@@ -170,7 +174,7 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
     const page = await call<Message[]>('get_messages', { conv: chat.id, before_id: messages![0].id })
     const el = scroller.current!
     keepFrom.current = el.scrollHeight - el.scrollTop
-    setMessages((old) => [...page.toReversed(), ...old!])
+    setMessages((old) => [...page.toReversed().filter((m) => m.id < old![0].id), ...old!]) // a double tap asks twice
     setMore(page.length === PAGE)
   })
 
@@ -251,11 +255,17 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
             {typingNames.length ? `${typingNames.join(', ')} typing…` : chat.kind === 'group' ? `${members.length} members` : chat.online ? 'Online' : ''}
           </p>
         </div>
-        <button className="icon-btn" aria-label={chat.muted ? 'Unmute notifications' : 'Mute notifications'} title={chat.muted ? 'Unmute notifications' : 'Mute notifications'}
-          onClick={() => run(async () => { await call('set_muted', { conv: chat.id, mute: !chat.muted }); onRead() }, chat.muted ? 'Notifications on for this chat' : 'Chat muted')}>
-          {chat.muted ? <BellOff size={20} /> : <Bell size={20} />}</button>
         <button className="icon-btn" aria-label="Search this chat" aria-pressed={finding} onClick={() => { setFinding(!finding); setQuery('') }}><Search size={20} /></button>
         {chat.kind === 'group' && <button className="icon-btn" aria-label="Group info" onClick={() => setInfo(true)}><Info size={20} /></button>}
+        <button className="icon-btn" aria-label="Chat options" popoverTarget="chat-options"><EllipsisVertical size={20} /></button>
+        <div id="chat-options" popover="auto" className="fixed inset-auto top-14 right-2 rounded-xl border border-line bg-panel p-1 text-ink shadow-lg">
+          <button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 hover:bg-ground" popoverTarget="chat-options"
+            onClick={() => run(async () => { await call('set_pinned', { conv: chat.id, pin: !chat.pinned }); onRead() }, chat.pinned ? 'Chat unpinned' : 'Chat pinned')}>
+            {chat.pinned ? <><PinOff size={18} />Unpin chat</> : <><Pin size={18} />Pin chat</>}</button>
+          <button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 hover:bg-ground" popoverTarget="chat-options"
+            onClick={() => run(async () => { await call('set_muted', { conv: chat.id, mute: !chat.muted }); onRead() }, chat.muted ? 'Notifications on for this chat' : 'Chat muted')}>
+            {chat.muted ? <><Bell size={18} />Unmute notifications</> : <><BellOff size={18} />Mute notifications</>}</button>
+        </div>
       </header>
       {finding && <div className="border-b border-line bg-panel p-3"><input autoFocus className="field" type="search" aria-label="Search messages" placeholder="Search messages" value={query} onChange={(e) => setQuery(e.target.value)} /></div>}
 

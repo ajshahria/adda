@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { supabase } from './api'
 
 export interface Signal {
@@ -20,17 +20,26 @@ export function useSignals(fn: (s: Signal) => void) {
   }, [])
 }
 
+/** For a list that is asked for often. Gives null for a slow answer that arrives after a newer one. */
+export function useNewest() {
+  const asked = useRef(0), answered = useRef(0)
+  return useCallback(async <T,>(ask: () => Promise<T>): Promise<T | null> => {
+    const n = ++asked.current
+    const answer = await ask()
+    if (n < answered.current) return null
+    answered.current = n
+    return answer
+  }, [])
+}
+
 /** Opens this user's private signal channel. Mounted once. */
 export function useLiveConnection(userId: string) {
   useEffect(() => {
-    let first = true
     const channel = supabase
       .channel(`user:${userId}`, { config: { private: true } })
       .on('broadcast', { event: 'changed' }, ({ payload }) => emit(payload as Signal))
       .subscribe((status) => {
-        if (status !== 'SUBSCRIBED') return
-        if (!first) emit({ kind: 'all' }) // reconnected
-        first = false
+        if (status === 'SUBSCRIBED') emit({ kind: 'all' }) // what happened before this moment sent no signal here
       })
     const wake = () => { if (document.visibilityState === 'visible') emit({ kind: 'all' }) }
     document.addEventListener('visibilitychange', wake)
