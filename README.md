@@ -3,6 +3,8 @@
 A messaging app: accounts, friend requests, one-to-one and group chat, photos, and an admin panel.
 Built with React, TypeScript, Tailwind and Supabase (Postgres, Auth, Realtime, Storage).
 
+**Live: [adda-roan-sigma.vercel.app](https://adda-roan-sigma.vercel.app)**
+
 ![A group chat with replies and reactions](docs/screenshots/chat.png)
 
 | On a phone | Admin panel |
