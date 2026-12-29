@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { befriend, person, signUp } from './people'
+import releases from '../src/releases.json' with { type: 'json' }
 
 test('inbox: search, filters, pinning, ticks and drafts', async ({ browser }) => {
   const [ana, ben, cat] = [person('Ana'), person('Ben'), person('Cat')]
   const [a, b, c] = await Promise.all([ana, ben, cat].map((p) => signUp(browser, p)))
   await befriend(a, b, ben)
   await befriend(a, c, cat)
-  const rows = a.getByRole('main').or(a.locator('aside')).getByRole('link')
+  const rows = a.locator('aside a[href^="/chat/"]')
 
   await a.getByRole('tab', { name: /Chats/ }).click()
   await expect(a.getByText('No chats yet')).toBeVisible()
@@ -57,10 +58,49 @@ test('an update is offered while an old version is open, and introduced once', a
   await expect(page.getByRole('tab', { name: /Chats/ })).toBeVisible()
   await expect(card).toBeHidden()
 
+  await page.evaluate(() => localStorage.setItem('adda-version', '0.0.1'))
+  await page.reload()
+  await card.getByRole('link').click()
+  await expect(page.getByText('Up to date')).toBeVisible()
+  await expect(page.getByRole('listitem').first()).toHaveText(releases[0].changes[0])
+  await page.getByRole('link', { name: 'Open chats' }).click()
+  await expect(page.getByRole('tab', { name: /Chats/ })).toBeVisible()
+  await expect(card).toBeHidden() // reading the page counts
+
   await page.route('**/version.json', (r) => r.fulfill({ json: { version: '99.0.0', whatsNew: 'Something new' } }))
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(card).toContainText('Adda 99.0.0 is ready')
   const reloaded = page.waitForEvent('load')
   await card.getByRole('button', { name: 'Update' }).click()
   await reloaded
+  await expect(page).toHaveURL(/\/whats-new$/)
+})
+
+test('tapping an update notification loads the newest version and keeps unsent text', async ({ browser }) => {
+  const [ana, ben] = [person('Ana'), person('Ben')]
+  const [a, b] = await Promise.all([signUp(browser, ana), signUp(browser, ben)])
+  await befriend(a, b, ben)
+  await a.getByRole('button', { name: 'Chat with Ben' }).click()
+  await a.getByPlaceholder('Write a message').fill('half a thou')
+
+  // A test browser shows no notifications, so tell the service worker that one was tapped.
+  const started = a.context().waitForEvent('serviceworker')
+  await a.evaluate(async () => { await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready })
+  const loaded = a.waitForEvent('load')
+  await (await started).evaluate(() => {
+    self.dispatchEvent(Object.assign(new Event('notificationclick'), { notification: { data: '/whats-new', close() {} }, waitUntil() {} }))
+  })
+  await loaded
+  await expect(a.getByText('Up to date')).toBeVisible()
+  await a.getByRole('link', { name: 'Open chats' }).click()
+  await a.getByRole('tab', { name: /Chats/ }).click()
+  await a.getByRole('link', { name: /Ben/ }).click()
+  await expect(a.getByPlaceholder('Write a message')).toHaveValue('half a thou')
+
+  // Logging out leaves nothing behind for the next person on this device.
+  await a.getByLabel('Your profile').click()
+  await a.getByRole('button', { name: 'Log out' }).click()
+  await expect(a.getByRole('heading', { name: 'Log in' })).toBeVisible()
+  await a.reload()
+  expect(await a.evaluate(() => sessionStorage.getItem('adda-drafts'))).toBe('[]')
 })

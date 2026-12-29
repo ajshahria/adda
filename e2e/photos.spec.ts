@@ -41,8 +41,7 @@ test('a big photo arrives live and stays, a wrong file is refused, and friends s
 
   await a.getByLabel('Your profile').click()
   await a.getByLabel('Change photo').setInputFiles(await photo(a, 800, 600))
-  await a.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(a.getByText('Profile saved')).toBeVisible()
-  await b.reload()
+  await expect(a.getByText('Photo saved')).toBeVisible()
+  // Ana's friends see it without reloading.
   await expectSize(b.getByRole('link', { name: /Ana/ }).locator('img'), 512, 384)
 })

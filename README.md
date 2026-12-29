@@ -101,11 +101,12 @@ A shield icon appears at the top. Nobody can become admin through the app itself
 
 ## Releasing
 
-1. In `package.json`, raise `version` and describe the update for users in `whatsNew`. Raise `version` in `package-lock.json` too.
+1. Raise `version` in `package.json` and `package-lock.json`, and describe the update for users at the top of `src/releases.json`:
+   `summary` is the notification, `changes` the list on the "What's new" page.
 2. Push to `main`.
 
 When the tests pass and the new version is live, GitHub Actions tells everyone who turned notifications on, once per
-version. Open apps offer an "Update" button. For your own copy, change the two addresses at the end of
+version. Tapping the notification loads the new version and opens "What's new". Open apps also offer an "Update" button. For your own copy, change the two addresses at the end of
 `.github/workflows/tests.yml`, and set `APP_URL` to your app's address in the Edge Function secrets.
 
 ## Security

@@ -29,8 +29,7 @@ test('two people sign up, become friends and chat; one changes password, then le
   await b.getByLabel('Current password').fill(ben.password)
   await b.getByRole('button', { name: 'Change password' }).click()
   await expect(b.getByText('Password changed')).toBeVisible()
-  await b.getByRole('button', { name: 'Close' }).click()
-  await b.getByLabel('Log out').click()
+  await b.getByRole('button', { name: 'Log out' }).click()
   await logIn(b, { ...ben, password: 'second-password' })
 
   await b.getByLabel('Your profile').click()
@@ -51,7 +50,8 @@ test('two people sign up, become friends and chat; one changes password, then le
 test('an email link works in a different browser from the one that asked for it', async ({ browser, request }) => {
   const cara = person('Cara')
   const computer = await signUp(browser, cara)
-  await computer.getByLabel('Log out').click()
+  await computer.getByLabel('Your profile').click()
+  await computer.getByRole('button', { name: 'Log out' }).click()
   await computer.getByRole('button', { name: 'Forgot password?' }).click()
   await computer.getByLabel('Email').fill(cara.email)
   await computer.getByRole('button', { name: 'Send reset link' }).click()
