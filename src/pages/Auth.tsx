@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { call, linkError, supabase } from '../lib/api'
 import { errorText } from '../lib/format'
 import { APP_NAME } from '../config'
+import InstallCard from '../components/InstallCard'
 
 type Mode = 'login' | 'signup' | 'forgot'
 
@@ -123,6 +124,7 @@ export default function Auth() {
         {mode !== 'signup' && <button onClick={() => go('signup')}>Create account</button>}
         {mode === 'login' && <button onClick={() => go('forgot')}>Forgot password?</button>}
       </div>
+      <InstallCard className="mt-8 rounded-xl border bg-panel" />
     </Shell>
   )
 }

@@ -11,6 +11,7 @@ import People from '../components/People'
 import ChatView from '../components/ChatView'
 import { NewGroup } from '../components/Groups'
 import Profile from '../components/Profile'
+import InstallCard from '../components/InstallCard'
 
 export default function Home({ me, reload }: { me: Account; reload: () => Promise<void> }) {
   const { id } = useParams()
@@ -105,6 +106,7 @@ export default function Home({ me, reload }: { me: Account; reload: () => Promis
             </>
           )}
         </div>
+        <InstallCard className="border-t pb-[max(0.75rem,env(safe-area-inset-bottom))]" />
       </aside>
 
       <div className={`${id ? '' : 'max-md:hidden'} min-h-0 min-w-0`}>
