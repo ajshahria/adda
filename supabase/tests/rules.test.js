@@ -48,7 +48,7 @@ let dm, group
 
 test('tables are closed to direct access', async () => {
   const { rows } = await db.query(`select tablename from pg_tables where schemaname = 'public'`)
-  assert.equal(rows.length, 12)
+  assert.equal(rows.length, 13)
   for (const { tablename } of rows) for (const who of [null, 'ana', 'boss']) {
     await refused(as(who, `select * from ${tablename}`), /permission denied/)
     await refused(as(who, `delete from ${tablename}`), /permission denied/)
@@ -342,6 +342,46 @@ test('notifications: reach the other members once, unless muted or suspended', a
   await call('cat', 'save_push_subscription', phone, 'key', 'secret')
   await db.query(`update vault.decrypted_secrets set decrypted_secret = 'broken'`)
   assert.ok(await say('ben')) // a failed notification must not lose the message
+})
+
+test('inbox: pinned chats come first for me only, and my last message shows when everyone has read it', async () => {
+  const inbox = async (who, id) => (await call(who, 'my_conversations')).find(c => c.id === id)
+  await db.query(`update messages set created_at = created_at - interval '1 minute'`) // not "too fast"
+  const old = await val('ana', 'create_group', 'Old', [ids.ben]), busy = await val('ana', 'create_group', 'Busy', [ids.ben, ids.cat])
+  assert.equal((await call('ana', 'my_conversations'))[0].id, busy)
+  await refused(call('dan', 'set_pinned', old, true), /Not a member/)
+  await refused(call(null, 'set_pinned', old, true), /permission denied/)
+  await call('ana', 'set_pinned', old, true)
+  const [first] = await call('ana', 'my_conversations')
+  assert.equal(first.id, old); assert.equal(first.pinned, true)
+  assert.equal((await inbox('ben', old)).pinned, false)
+  await call('ana', 'set_pinned', old, false)
+  assert.equal((await call('ana', 'my_conversations'))[0].id, busy)
+
+  assert.equal((await inbox('ana', busy)).seen, false) // nothing sent yet
+  await call('ana', 'send_message', busy, 'who read this?')
+  await call('ben', 'mark_read', busy)
+  assert.equal((await inbox('ana', busy)).seen, false) // cat has not read it
+  await call('cat', 'mark_read', busy)
+  assert.equal((await inbox('ana', busy)).seen, true)
+  assert.equal((await inbox('ben', busy)).seen, false) // only for the sender
+  await db.query('delete from conversations where id = any ($1)', [[old, busy]])
+})
+
+test('a new version is announced once, to every device except suspended accounts', async () => {
+  const claim = async v => (await db.query('select endpoint from claim_release($1) order by 1', [v])).rows.map(r => r.endpoint)
+  const [ben, cat] = ['https://fcm.googleapis.com/fcm/send/ben-v', 'https://fcm.googleapis.com/fcm/send/cat-v']
+  await db.query('delete from push_subscriptions')
+  await call('ben', 'save_push_subscription', ben, 'key', 'secret'); await call('cat', 'save_push_subscription', cat, 'key', 'secret')
+  for (const who of [null, 'ben', 'boss']) await refused(call(who, 'claim_release', '9.0.0'), /permission denied/)
+  assert.deepEqual(await claim('1.0.0'), []) // was live before announcements existed
+  assert.deepEqual(await claim('9.0.0'), [ben, cat])
+  assert.deepEqual(await claim('9.0.0'), []) // only once
+  await call('boss', 'admin_set_status', [ids.cat], 'suspended')
+  assert.deepEqual(await claim('9.0.1'), [ben])
+  await call('boss', 'admin_set_status', [ids.cat], 'active')
+  await refused(claim('latest'), /violates check/)
+  await db.query('delete from push_subscriptions')
 })
 
 test('deleting an account keeps the chat for the other person', async () => {

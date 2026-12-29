@@ -3,6 +3,7 @@ import { call, linkError, supabase } from '../lib/api'
 import { errorText } from '../lib/format'
 import { APP_NAME } from '../config'
 import InstallCard from '../components/InstallCard'
+import { markVersionTold } from '../components/UpdateCard'
 
 type Mode = 'login' | 'signup' | 'forgot'
 
@@ -66,6 +67,7 @@ function ConfirmEmail({ email, sent, onBack }: { email: string; sent: boolean; o
 }
 
 export default function Auth() {
+  useEffect(markVersionTold, [])
   const [mode, setMode] = useState<Mode>('login')
   const [error, setError] = useState(linkError ? 'This link has expired or was already used. Try logging in, or ask for a new link.' : '')
   const [info, setInfo] = useState('')

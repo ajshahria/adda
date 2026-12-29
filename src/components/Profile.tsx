@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { APP_NAME } from '../config'
 import { call, supabase, uploadImage, type Account } from '../lib/api'
 import { pushState, turnOffPush, turnOnPush, type PushState } from '../lib/push'
 import AccountSettings from './AccountSettings'
@@ -71,6 +72,7 @@ export default function Profile({ me, onClose, onSaved }: { me: Account; onClose
       </form>
       <Notifications />
       <AccountSettings me={me} />
+      <p className="mt-5 text-center text-sm text-muted">{APP_NAME} {__RELEASE__.version}</p>
     </Modal>
   )
 }
