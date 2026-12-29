@@ -3,7 +3,7 @@ import { call, linkError, supabase } from '../lib/api'
 import { errorText } from '../lib/format'
 import { APP_NAME } from '../config'
 import InstallCard from '../components/InstallCard'
-import { markVersionTold } from '../components/UpdateCard'
+import { markVersionTold } from '../lib/version'
 
 type Mode = 'login' | 'signup' | 'forgot'
 

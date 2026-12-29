@@ -6,9 +6,9 @@ self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     const looking = windows.some((w) => w.visibilityState === 'visible')
-    // Browsers can cancel notifications for a site that receives one and shows nothing. So show it, then clear it.
+    // Updates stay until tapped. For messages: browsers can cancel notifications for a site that receives one and shows nothing. So show it, then clear it.
     await self.registration.showNotification(title, { body, icon: '/icon-192.png', tag: url, renotify: !looking, silent: looking, data: url })
-    if (looking) for (const n of await self.registration.getNotifications({ tag: url })) n.close()
+    if (looking && url !== '/whats-new') for (const n of await self.registration.getNotifications({ tag: url })) n.close()
   })())
 })
 

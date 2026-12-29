@@ -1,4 +1,5 @@
 import { call, supabase } from './api'
+import { drafts } from './drafts'
 
 const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined
 const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
@@ -44,6 +45,7 @@ export async function syncPush() {
 }
 
 export async function logOut(scope: 'local' | 'global') {
+  drafts.clear()
   await turnOffPush()
   await supabase.auth.signOut({ scope })
 }

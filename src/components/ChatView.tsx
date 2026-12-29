@@ -6,11 +6,11 @@ import { call, chatImageUrl, supabase, uploadImage, type Account, type Conversat
 import { useNewest, useSignals } from '../lib/live'
 import { dateTime, dayLabel, time } from '../lib/format'
 import { Avatar, Modal, useUi } from './ui'
+import { drafts } from '../lib/drafts'
 import { GroupInfo } from './Groups'
 
 const PAGE = 50
 const EMOJI = ['👍', '❤️', '😂', '😮', '😢', '🙏'] // the database accepts only these
-export const drafts = new Map<string, string>() // unsent text, so switching chats does not lose it
 
 export function ChatImage({ path }: { path: string }) {
   const [url, setUrl] = useState('')
@@ -46,6 +46,7 @@ function ChatStart({ chat, members, onGreet }: { chat: Conversation; members: Me
       <Avatar name={chat.title} path={chat.avatar_path} online={chat.online} size={88} />
       <p className="mt-3 max-w-full font-display text-2xl font-bold break-words">{chat.title}</p>
       <p className="text-muted">{group ? `${members.length} members` : friend ? `@${friend.username}` : '\u00a0'}</p>
+      {friend?.about && <p className="mt-2 break-words">{friend.about}</p>}
       {onGreet && <>
         <p className="mt-6 mb-3 font-semibold">{group ? 'Start the conversation' : `Say hi to ${name}`}</p>
         <div className="flex flex-wrap justify-center gap-2">
@@ -113,11 +114,16 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
     newest.current = Math.max(newest.current, page[0]?.id ?? 0)
     if (document.visibilityState === 'visible') { await call('mark_read', { conv: chat.id }); onRead() }
   }), [chat.id, me.id, onRead, run, newestPage])
-  const loadMembers = useCallback(() => run(async () => setMembers(await call<Member[]>('conversation_members', { conv: chat.id }))), [chat.id, run])
+  const newestMembers = useNewest()
+  const loadMembers = useCallback(() => run(async () => {
+    const list = await newestMembers(() => call<Member[]>('conversation_members', { conv: chat.id }))
+    if (list) setMembers(list)
+  }), [chat.id, run, newestMembers])
 
   useEffect(() => { void refresh(); void loadMembers() }, [refresh, loadMembers])
   useSignals((s) => {
     if (s.kind === 'all') { void refresh(); void loadMembers() }
+    if (s.kind === 'friends') void loadMembers() // someone changed their name, photo or About
     if (s.conversation_id !== chat.id) return
     if (s.kind === 'message') { setTyping({}); void refresh() }
     if (s.kind === 'read' || s.kind === 'conversation') void loadMembers()
@@ -238,6 +244,7 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
     void reload(m.id)
   }
 
+  const friend = members.find((m) => m.id === chat.other_id)
   const others = members.filter((m) => m.id !== me.id)
   const lastMine = messages?.findLast((m) => m.sender_id === me.id && !m.deleted)
   const seenBy = lastMine ? others.filter((m) => m.last_read_at >= lastMine.created_at).length : 0
@@ -248,12 +255,16 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
     <section className="flex h-full min-h-0 flex-col" aria-label={`Chat: ${chat.title}`}>
       <header className="flex items-center gap-3 border-b border-line bg-panel px-3 py-2">
         <Link to="/" className="icon-btn md:hidden" aria-label="Back to chats"><ArrowLeft size={22} /></Link>
-        <Avatar name={chat.title} path={chat.avatar_path} online={chat.online} size={40} />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg leading-tight font-semibold">{chat.title}</h1>
-          <p className="truncate text-sm text-muted" aria-live="polite">
-            {typingNames.length ? `${typingNames.join(', ')} typing…` : chat.kind === 'group' ? `${members.length} members` : chat.online ? 'Online' : ''}
-          </p>
+        <div className="relative flex min-w-0 flex-1 items-center gap-3">
+          <Avatar name={chat.title} path={chat.avatar_path} online={chat.online} size={40} />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg leading-tight font-semibold">
+              {chat.kind === 'group' || friend ? <button title="See details" className="after:absolute after:inset-0" onClick={() => setInfo(true)}>{chat.title}</button> : chat.title}
+            </h1>
+            <p className="truncate text-sm text-muted" aria-live="polite">
+              {typingNames.length ? `${typingNames.join(', ')} typing…` : chat.kind === 'group' ? `${members.length} members` : chat.online ? 'Online' : ''}
+            </p>
+          </div>
         </div>
         <button className="icon-btn" aria-label="Search this chat" aria-pressed={finding} onClick={() => { setFinding(!finding); setQuery('') }}><Search size={20} /></button>
         {chat.kind === 'group' && <button className="icon-btn" aria-label="Group info" onClick={() => setInfo(true)}><Info size={20} /></button>}
@@ -368,7 +379,17 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
         </p>
       )}
 
-      {info && <GroupInfo chat={chat} members={members} friends={friends} meId={me.id} onClose={() => setInfo(false)} />}
+      {info && friend && (
+        <Modal title="Profile" onClose={() => setInfo(false)}>
+          <div className="flex flex-col items-center pb-2 text-center">
+            <Avatar name={friend.display_name} path={friend.avatar_path} size={128} />
+            <p className="mt-4 max-w-full font-display text-2xl leading-tight font-bold break-words">{friend.display_name}</p>
+            <p className="text-muted">@{friend.username}{chat.online && ', online'}</p>
+            {friend.about && <p className="mt-3 max-w-full break-words">{friend.about}</p>}
+          </div>
+        </Modal>
+      )}
+      {info && chat.kind === 'group' && <GroupInfo chat={chat} members={members} friends={friends} meId={me.id} onClose={() => setInfo(false)} />}
       {reporting && (
         <Modal title="Report message" onClose={() => setReporting(null)}>
           <form className="space-y-4" onSubmit={async (e) => {

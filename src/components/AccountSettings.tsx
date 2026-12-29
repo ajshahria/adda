@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ChevronRight, KeyRound, LogOut, Trash2 } from 'lucide-react'
 import { call, supabase, type Account } from '../lib/api'
 import { errorText } from '../lib/format'
 import { logOut } from '../lib/push'
@@ -13,8 +15,11 @@ function Password({ label, name, isNew }: { label: string; name: string; isNew?:
   )
 }
 
+const row = 'flex w-full cursor-pointer list-none items-center gap-4 px-4 py-3.5 text-left hover:bg-ground [&::-webkit-details-marker]:hidden'
+
 export default function AccountSettings({ me }: { me: Account }) {
   const { run } = useUi()
+  const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [typed, setTyped] = useState('')
   const [note, setNote] = useState<{ about: 'password' | 'delete'; text: string; bad: boolean } | null>(null)
@@ -36,13 +41,15 @@ export default function AccountSettings({ me }: { me: Account }) {
     } catch (e) { setNote({ about: 'password', text: errorText(e), bad: true }) } finally { setBusy(false) }
   }
 
+  const leave = async () => { await logOut('local'); navigate('/') } // whoever logs in next starts at the chats
+
   async function deleteAccount(e: FormEvent) {
     e.preventDefault()
     setBusy(true); setNote(null)
     try {
       await call('delete_my_account', { typed_username: typed })
       if (me.avatar_path) void supabase.storage.from('avatars').remove([me.avatar_path])
-      await run(() => logOut('local'), 'Your account was deleted')
+      await run(leave, 'Your account was deleted')
     } catch (e) { setNote({ about: 'delete', text: errorText(e), bad: true }); setBusy(false) }
   }
 
@@ -50,20 +57,21 @@ export default function AccountSettings({ me }: { me: Account }) {
     <p role={note.bad ? 'alert' : 'status'} className={`font-semibold ${note.bad ? 'text-danger' : 'text-brand'}`}>{note.text}</p>
 
   return (
-    <section className="mt-5 space-y-3 border-t border-line pt-4">
-      <details>
-        <summary className="cursor-pointer font-semibold">Change password</summary>
-        <form className="mt-3 space-y-4" onSubmit={changePassword}>
+    <section className="card divide-y divide-line">
+      <details className="group">
+        <summary className={row}><KeyRound size={20} className="text-muted" /><span className="flex-1">Change password</span><ChevronRight size={18} className="text-muted group-open:rotate-90" /></summary>
+        <form className="space-y-4 px-4 pb-4" onSubmit={changePassword}>
           <Password label="Current password" name="current" />
           <Password label="New password" name="next" isNew />
           {message('password')}
           <button className="btn-soft w-full" disabled={busy}>Change password</button>
         </form>
       </details>
+      <button className={row} onClick={leave}><LogOut size={20} className="text-muted" />Log out</button>
       {!me.is_admin && (
         <details>
-          <summary className="cursor-pointer font-semibold text-danger">Delete my account</summary>
-          <form className="mt-3 space-y-4" onSubmit={deleteAccount}>
+          <summary className={`${row} text-danger`}><Trash2 size={20} />Delete my account</summary>
+          <form className="space-y-4 px-4 pb-4" onSubmit={deleteAccount}>
             <p className="text-muted">This cannot be undone. Your friends keep the messages you sent, shown as from “Deleted user”.</p>
             <label className="block"><span className="mb-1 block font-semibold">Type your username, {me.username}, to confirm</span>
               <input className="field" required autoCapitalize="none" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>

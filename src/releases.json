@@ -1,0 +1,32 @@
+[
+  {
+    "version": "1.0.2",
+    "date": "2026-12-29",
+    "summary": "A new profile page, and updates now open right where you can see them.",
+    "changes": [
+      "Your profile is a page of its own, with a bigger photo you can change with one tap.",
+      "Add a short “About” line. Friends see it in your chat and when they tap your name.",
+      "Copy your username or invite a friend from your profile.",
+      "Tapping an update notification opens this page with the newest version. Unsent text is kept.",
+      "Friends see your new name and photo right away."
+    ]
+  },
+  {
+    "version": "1.0.1",
+    "date": "2026-12-29",
+    "summary": "A new inbox: search, filters, pinned chats and a New chat button.",
+    "changes": [
+      "Search your chats, or show only unread chats or groups.",
+      "Pin a chat to keep it at the top.",
+      "Ticks show when your message was sent and seen.",
+      "Unsent text shows as a draft in the list.",
+      "Fixed: a chat could close by itself, and a friend request could take a minute to show."
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-12-29",
+    "summary": "The first version of Adda.",
+    "changes": ["Friends, groups, photos, replies, reactions, search and notifications."]
+  }
+]

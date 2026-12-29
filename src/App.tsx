@@ -3,11 +3,14 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { call, configured, supabase, type Account } from './lib/api'
 import { useLiveConnection, useSignals } from './lib/live'
 import { logOut, syncPush } from './lib/push'
+import { update, WHATS_NEW } from './lib/version'
 import { dateTime, errorText } from './lib/format'
 import { UiProvider } from './components/ui'
 import { APP_NAME } from './config'
 import Auth, { NewPassword } from './pages/Auth'
 import Home from './pages/Home'
+import Profile from './pages/Profile'
+import WhatsNew from './pages/WhatsNew'
 
 const Admin = lazy(() => import('./pages/Admin')) // only admins download it
 
@@ -43,7 +46,10 @@ function Session({ userId }: { userId: string }) {
   }, [load])
   useEffect(() => {
     void syncPush().catch(() => {})
-    const opened = (e: MessageEvent) => { if (e.data?.open) navigate(e.data.open) } // a notification was clicked
+    const opened = (e: MessageEvent) => { // a notification was clicked
+      if (e.data?.open === WHATS_NEW) update()
+      else if (e.data?.open) navigate(e.data.open)
+    }
     navigator.serviceWorker?.addEventListener('message', opened)
     return () => navigator.serviceWorker?.removeEventListener('message', opened)
   }, [navigate])
@@ -64,8 +70,10 @@ function Session({ userId }: { userId: string }) {
   }
   return (
     <Routes>
-      <Route path="/" element={<Home me={account} reload={load} />} />
-      <Route path="/chat/:id" element={<Home me={account} reload={load} />} />
+      <Route path="/" element={<Home me={account} />} />
+      <Route path="/chat/:id" element={<Home me={account} />} />
+      <Route path="/profile" element={<Profile me={account} onSaved={load} />} />
+      <Route path={WHATS_NEW} element={<WhatsNew />} />
       {account.is_admin && <Route path="/admin" element={<Suspense fallback={<p className="p-6 text-muted">Loading…</p>}><Admin /></Suspense>} />}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

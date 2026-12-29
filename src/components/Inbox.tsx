@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom'
 import { BellOff, Check, CheckCheck, Pin, SquarePen, UsersRound } from 'lucide-react'
 import type { Account, Conversation, Person } from '../lib/api'
 import { shortWhen } from '../lib/format'
-import { drafts } from './ChatView'
+import { drafts } from '../lib/drafts'
 import { Avatar, Modal } from './ui'
 
 const FILTERS = ['All', 'Unread', 'Groups'] as const

@@ -40,5 +40,6 @@ button:disabled { cursor: not-allowed; }
   .btn-main { @apply btn bg-brand text-onbrand hover:opacity-90; }
   .btn-soft { @apply btn border border-line bg-panel text-ink hover:bg-ground; }
   .btn-danger { @apply btn border border-danger text-danger hover:bg-danger/10; }
+  .card { @apply overflow-hidden rounded-2xl border border-line bg-panel; }
   .icon-btn { @apply inline-grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-ground hover:text-ink; }
 }

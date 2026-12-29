@@ -24,7 +24,7 @@ export async function call<T = void>(fn: string, args: Record<string, unknown> =
 export type Status = 'active' | 'restricted' | 'suspended'
 export type Relation = 'none' | 'friend' | 'incoming' | 'outgoing' | 'blocked'
 export interface Account {
-  id: string; username: string; display_name: string; avatar_path: string | null
+  id: string; username: string; display_name: string; avatar_path: string | null; about: string
   status: Status; reason: string | null; until: string | null; is_admin: boolean
 }
 export interface Person {
@@ -47,7 +47,7 @@ export interface Message {
   reactions: { emoji: string; count: number; mine: boolean }[]
 }
 export interface Member {
-  id: string; username: string; display_name: string; avatar_path: string | null
+  id: string; username: string; display_name: string; avatar_path: string | null; about: string
   is_owner: boolean; last_read_at: string
 }
 

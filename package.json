@@ -1,8 +1,7 @@
 {
   "name": "adda",
   "private": true,
-  "version": "1.0.1",
-  "whatsNew": "A new inbox: search, filters, pinned chats and a New chat button.",
+  "version": "1.0.2",
   "type": "module",
   "scripts": {
     "dev": "vite",

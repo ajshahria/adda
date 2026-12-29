@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft, X } from 'lucide-react'
 import { avatarUrl } from '../lib/api'
 import { errorText } from '../lib/format'
 
@@ -15,6 +16,19 @@ export function Avatar({ name, path, online, size = 44 }: { name: string; path?:
             style={{ background: hue(name), fontSize: size * 0.42 }}>{[...name][0]?.toUpperCase()}</span>}
       {online && <span role="img" aria-label="Online" className="absolute right-0 bottom-0 size-3 rounded-full border-2 border-panel bg-sun" />}
     </span>
+  )
+}
+
+/** A page of its own, one step away from the chats. */
+export function Page({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <main className="h-dvh overflow-y-auto">
+      <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-panel px-3 py-2">
+        <Link to="/" className="icon-btn" aria-label="Back to chats"><ArrowLeft size={22} /></Link>
+        <h1 className="font-display text-xl font-bold">{title}</h1>
+      </header>
+      <div className="mx-auto max-w-lg space-y-4 p-4 pb-[max(2rem,env(safe-area-inset-bottom))]">{children}</div>
+    </main>
   )
 }
 

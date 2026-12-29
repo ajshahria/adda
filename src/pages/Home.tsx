@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { LogOut, MessageCircle, ShieldCheck, Users } from 'lucide-react'
+import { MessageCircle, ShieldCheck, Users } from 'lucide-react'
 import { call, type Account, type Conversation, type Person } from '../lib/api'
 import { useNewest, useSignals } from '../lib/live'
-import { logOut } from '../lib/push'
 import { dateTime } from '../lib/format'
 import { Avatar, useUi } from '../components/ui'
 import { APP_NAME } from '../config'
@@ -11,18 +10,17 @@ import People from '../components/People'
 import ChatView from '../components/ChatView'
 import Inbox, { NewChat } from '../components/Inbox'
 import { NewGroup } from '../components/Groups'
-import Profile from '../components/Profile'
 import InstallCard from '../components/InstallCard'
 import UpdateCard from '../components/UpdateCard'
 
-export default function Home({ me, reload }: { me: Account; reload: () => Promise<void> }) {
+export default function Home({ me }: { me: Account }) {
   const { id } = useParams()
   const navigate = useNavigate()
   const { run } = useUi()
   const [tab, setTab] = useState<'chats' | 'people'>('chats')
   const [chats, setChats] = useState<Conversation[]>()
   const [people, setPeople] = useState<Person[]>()
-  const [dialog, setDialog] = useState<'chat' | 'group' | 'profile' | null>(null)
+  const [dialog, setDialog] = useState<'chat' | 'group' | null>(null)
 
   const newestChats = useNewest(), newestPeople = useNewest()
   const loadChats = useCallback(() => run(async () => {
@@ -71,8 +69,7 @@ export default function Home({ me, reload }: { me: Account; reload: () => Promis
         <header className="flex items-center gap-1 px-4 pt-3 pb-1">
           <p className="mr-auto font-display text-2xl font-bold text-brand">{APP_NAME}</p>
           {me.is_admin && <Link to="/admin" className="icon-btn" aria-label="Admin panel" title="Admin panel"><ShieldCheck size={20} /></Link>}
-          <button className="icon-btn" aria-label="Log out" title="Log out" onClick={() => logOut('local')}><LogOut size={20} /></button>
-          <button className="ml-1 rounded-full" aria-label="Your profile" onClick={() => setDialog('profile')}><Avatar name={me.display_name} path={me.avatar_path} size={36} /></button>
+          <Link to="/profile" className="ml-1 rounded-full" aria-label="Your profile" title="Your profile"><Avatar name={me.display_name} path={me.avatar_path} size={36} /></Link>
         </header>
         <div role="tablist" className="flex border-b border-line">
           {tabButton('chats', 'Chats', MessageCircle, unread)}
@@ -107,7 +104,6 @@ export default function Home({ me, reload }: { me: Account; reload: () => Promis
         onChat={(person) => { setDialog(null); void openDirect(person) }} onGroup={() => setDialog('group')} onFindFriends={() => { setDialog(null); setTab('people') }} />}
       {dialog === 'group' && <NewGroup friends={friends} onClose={() => setDialog(null)}
         onCreated={async (conv) => { setDialog(null); await loadChats(); navigate(`/chat/${conv}`) }} />}
-      {dialog === 'profile' && <Profile me={me} onClose={() => setDialog(null)} onSaved={reload} />}
     </div>
   )
 }
