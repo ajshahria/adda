@@ -1,0 +1,17 @@
+# For the temporary Supabase used by tests (npx supabase start).
+# Do not run "supabase config push": it would turn off email confirmation on the real project.
+project_id = "adda"
+
+[auth]
+site_url = "http://localhost:4173"
+
+[auth.email]
+enable_confirmations = false
+require_current_password = true
+
+# These two check their own requests. See the comment at the top of each function.
+[functions.welcome]
+verify_jwt = false
+
+[functions.push]
+verify_jwt = false
