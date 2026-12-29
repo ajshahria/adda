@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { call, supabase, uploadImage, type Account } from '../lib/api'
 import { pushState, turnOffPush, turnOnPush, type PushState } from '../lib/push'
+import AccountSettings from './AccountSettings'
 import { Avatar, Modal, useUi } from './ui'
 
 function Notifications() {
@@ -69,6 +70,7 @@ export default function Profile({ me, onClose, onSaved }: { me: Account; onClose
         <button className="btn-main w-full" disabled={busy || me.status !== 'active'}>Save</button>
       </form>
       <Notifications />
+      <AccountSettings me={me} />
     </Modal>
   )
 }
