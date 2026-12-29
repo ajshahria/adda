@@ -9,13 +9,15 @@ Built with React, TypeScript, Tailwind and Supabase (Postgres, Auth, Realtime, S
 
 | On a phone | Admin panel |
 |---|---|
-| <img src="docs/screenshots/phone.png" alt="The same chat on a phone" width="260"> | <img src="docs/screenshots/admin.png" alt="Admin panel with the list of users" width="560"> |
+| <img src="docs/screenshots/phone.png" alt="The inbox on a phone" width="260"> | <img src="docs/screenshots/admin.png" alt="Admin panel with the list of users" width="560"> |
 
 ## What it does
 
 - Friends first: you can only message people who accepted your request.
+- An inbox with search, filters, pinned chats, drafts and sent or seen ticks.
 - Groups, replies, reactions, photos, links, search, typing and "seen".
-- Notifications that show who wrote, never the message. Any chat can be muted. Installs on a phone.
+- Notifications that show who wrote, never the message. Any chat can be muted. Installs on a phone,
+  and tells people once when a new version is out.
 - Admins can restrict, suspend or delete accounts, but can read a message only after someone reports it.
 - Anyone can delete their own account.
 
@@ -26,7 +28,8 @@ Built with React, TypeScript, Tailwind and Supabase (Postgres, Auth, Realtime, S
 - **Live updates carry no private data.** Realtime only says "this chat changed". The app then fetches the
   messages through the same checked functions.
 - **Emails and notifications can't be abused.** Two small Edge Functions send them. Their addresses are public, so
-  they ask the database who should get what, and the database answers once per account or message.
+  they ask the database who should get what, and the database answers once per account,
+  message or app version.
 - **Every push is tested** on GitHub: the build, the database rules including refused attempts, and two people
   signing up, becoming friends and chatting in real browsers on a temporary Supabase.
 
@@ -95,6 +98,15 @@ A shield icon appears at the top. Nobody can become admin through the app itself
 1. Push the project to GitHub and import it in Vercel (Netlify and Cloudflare Pages work too).
 2. Add the values from `.env` as environment variables, then deploy.
 3. Set the Site URL from step 5 to the live address, and add it to the redirect URLs.
+
+## Releasing
+
+1. In `package.json`, raise `version` and describe the update for users in `whatsNew`. Raise `version` in `package-lock.json` too.
+2. Push to `main`.
+
+When the tests pass and the new version is live, GitHub Actions tells everyone who turned notifications on, once per
+version. Open apps offer an "Update" button. For your own copy, change the two addresses at the end of
+`.github/workflows/tests.yml`, and set `APP_URL` to your app's address in the Edge Function secrets.
 
 ## Security
 
