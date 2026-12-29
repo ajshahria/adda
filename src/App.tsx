@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { call, configured, supabase, type Account } from './lib/api'
 import { useLiveConnection, useSignals } from './lib/live'
@@ -8,7 +8,8 @@ import { UiProvider } from './components/ui'
 import { APP_NAME } from './config'
 import Auth, { NewPassword } from './pages/Auth'
 import Home from './pages/Home'
-import Admin from './pages/Admin'
+
+const Admin = lazy(() => import('./pages/Admin')) // only admins download it
 
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -65,7 +66,7 @@ function Session({ userId }: { userId: string }) {
     <Routes>
       <Route path="/" element={<Home me={account} reload={load} />} />
       <Route path="/chat/:id" element={<Home me={account} reload={load} />} />
-      {account.is_admin && <Route path="/admin" element={<Admin />} />}
+      {account.is_admin && <Route path="/admin" element={<Suspense fallback={<p className="p-6 text-muted">Loading…</p>}><Admin /></Suspense>} />}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
