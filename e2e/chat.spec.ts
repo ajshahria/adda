@@ -1,37 +1,11 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
-
-const id = Date.now().toString(36)
-const ana = { name: 'Ana', username: `ana_${id}`, email: `ana_${id}@example.com`, password: 'first-password' }
-const ben = { name: 'Ben', username: `ben_${id}`, email: `ben_${id}@example.com`, password: 'first-password' }
-
-async function signUp(browser: Browser, who: typeof ana) {
-  const page = await (await browser.newContext()).newPage()
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Create account' }).click()
-  await page.getByLabel('Your name').fill(who.name)
-  await page.getByLabel('Username').fill(who.username)
-  await page.getByLabel('Email').fill(who.email)
-  await page.getByLabel('Password').fill(who.password)
-  await page.locator('form').getByRole('button', { name: 'Create account' }).click()
-  await expect(page.getByRole('tab', { name: /Friends/ })).toBeVisible()
-  return page
-}
-
-async function logIn(page: Page, who: typeof ana) {
-  await page.getByLabel('Email').fill(who.email)
-  await page.getByLabel('Password').fill(who.password)
-  await page.locator('form').getByRole('button', { name: 'Log in' }).click()
-}
+import { expect, test } from '@playwright/test'
+import { befriend, logIn, person, signUp } from './people'
 
 test('two people sign up, become friends and chat; one changes password, then leaves', async ({ browser }) => {
+  const [ana, ben] = [person('Ana'), person('Ben')]
   const [a, b] = await Promise.all([signUp(browser, ana), signUp(browser, ben)])
 
-  await a.getByRole('tab', { name: /Friends/ }).click()
-  await a.getByRole('searchbox').fill(ben.username)
-  await a.getByRole('button', { name: 'Add', exact: true }).click()
-  await b.getByRole('tab', { name: /Friends/ }).click()
-  await b.getByRole('button', { name: 'Accept' }).click()
-
+  await befriend(a, b, ben)
   await b.getByRole('button', { name: 'Chat with Ana' }).click()
   await b.getByRole('button', { name: 'Hi Ana! 👋' }).click() // the first message is one tap
   await expect(b.getByRole('button', { name: 'Hi Ana! 👋' })).toBeHidden()
@@ -75,7 +49,7 @@ test('two people sign up, become friends and chat; one changes password, then le
 })
 
 test('an email link works in a different browser from the one that asked for it', async ({ browser, request }) => {
-  const cara = { name: 'Cara', username: `cara_${id}`, email: `cara_${id}@example.com`, password: 'first-password' }
+  const cara = person('Cara')
   const computer = await signUp(browser, cara)
   await computer.getByLabel('Log out').click()
   await computer.getByRole('button', { name: 'Forgot password?' }).click()
