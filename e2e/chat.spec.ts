@@ -71,3 +71,25 @@ test('two people sign up, become friends and chat; one changes password, then le
   await expect(a.getByRole('heading', { name: 'Deleted user' })).toBeVisible()
   await expect(a.getByText('Cha khabi?').last()).toBeVisible()
 })
+
+test('an email link works in a different browser from the one that asked for it', async ({ browser, request }) => {
+  const cara = { name: 'Cara', username: `cara_${id}`, email: `cara_${id}@example.com`, password: 'first-password' }
+  const computer = await signUp(browser, cara)
+  await computer.getByLabel('Log out').click()
+  await computer.getByRole('button', { name: 'Forgot password?' }).click()
+  await computer.getByLabel('Email').fill(cara.email)
+  await computer.getByRole('button', { name: 'Send reset link' }).click()
+  await expect(computer.getByText('a reset link is on its way')).toBeVisible()
+
+  // The local Supabase catches every email here instead of sending it.
+  const mail = 'http://127.0.0.1:54324/api/v1'
+  const { messages } = await (await request.get(`${mail}/search?query=${encodeURIComponent(`to:${cara.email}`)}`)).json()
+  const { HTML } = await (await request.get(`${mail}/message/${messages[0].ID}`)).json()
+  const link = HTML.match(/href="([^"]*\/verify[^"]*)"/)[1].replaceAll('&amp;', '&')
+
+  const phone = await (await browser.newContext()).newPage()
+  await phone.goto(link)
+  await phone.getByLabel('New password').fill('second-password')
+  await phone.getByRole('button', { name: 'Save password' }).click()
+  await expect(phone.getByRole('tab', { name: /Friends/ })).toBeVisible()
+})

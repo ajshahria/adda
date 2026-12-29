@@ -10,7 +10,8 @@ export const linkError = linkParams.get('error_code') ?? linkParams.get('error')
 if (linkError) history.replaceState(null, '', location.pathname)
 
 export const supabase = createClient(url || 'http://localhost', key || 'missing', {
-  auth: { flowType: 'pkce' },
+  // Email links log people in on any device. With 'pkce' they only work in the browser that asked for them.
+  auth: { flowType: 'implicit' },
 })
 
 /** Runs a database function and throws its message on failure. */

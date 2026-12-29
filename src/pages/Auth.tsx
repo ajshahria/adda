@@ -54,7 +54,7 @@ function ConfirmEmail({ email, sent, onBack }: { email: string; sent: boolean; o
     <Shell title={sent ? 'Check your email' : 'Confirm your email'}>
       <div role="status" className="space-y-3">
         <p>{sent ? 'We sent a confirmation link to' : 'Before you can log in, open the confirmation link we sent to'} <b className="break-words">{email}</b>.</p>
-        <p>Open it in this browser to confirm your sign-up. If you can't find it, check your spam folder.</p>
+        <p>Open it on any device to confirm your sign-up and log in. If you can't find it, check your spam folder.</p>
         {info && <p className="rounded-lg border border-brand p-3">{info}</p>}
       </div>
       {error && <p role="alert" className="mt-3 font-semibold text-danger">{error}</p>}
