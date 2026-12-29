@@ -351,3 +351,21 @@ test('deleting an account keeps the chat for the other person', async () => {
   assert.equal((await call('ana', 'get_messages', dm)).length, 21)
   assert.equal((await call('cat', 'conversation_members', group)).find(m => m.is_owner).id, ids.cat)
 })
+
+test('deleting your own account: only yours, only when you type your username', async () => {
+  await befriend('cat', 'dan')
+  const own = await val('cat', 'create_group', 'Cats', [ids.dan])
+  await refused(call(null, 'delete_my_account', 'cat'), /permission denied/)
+  await refused(call('cat', 'delete_my_account', 'dan'), /does not match/)
+  await refused(call('boss', 'delete_my_account', 'boss'), /admin account/)
+  await call('boss', 'admin_set_status', [ids.cat], 'suspended')
+  await refused(call('cat', 'delete_my_account', 'cat'), /suspended/)
+  await call('boss', 'admin_set_status', [ids.cat], 'active')
+  await refused(as('cat', 'select private.delete_account($1)', [ids.dan]), /permission denied/)
+
+  await call('cat', 'delete_my_account', 'Cat ')
+  assert.equal((await db.query('select 1 from auth.users where id = $1', [ids.cat])).rows.length, 0)
+  assert.equal(await val('cat', 'my_account'), null)
+  assert.equal((await call('dan', 'conversation_members', own)).find(m => m.is_owner).id, ids.dan) // group goes on
+  assert.equal((await db.query('select 1 from auth.users where id = $1', [ids.dan])).rows.length, 1)
+})
