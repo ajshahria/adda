@@ -36,6 +36,29 @@ function Linked({ text }: { text: string }) {
   })
 }
 
+/** The top of a chat: who it is with and, before the first message, greetings that send with one tap. */
+function ChatStart({ chat, members, onGreet }: { chat: Conversation; members: Member[]; onGreet?: (text: string) => void }) {
+  const group = chat.kind === 'group'
+  const friend = members.find((m) => m.id === chat.other_id)
+  const name = chat.title.split(' ')[0]
+  return (
+    <div className="mx-auto flex max-w-sm flex-col items-center py-6 text-center">
+      <Avatar name={chat.title} path={chat.avatar_path} online={chat.online} size={88} />
+      <p className="mt-3 max-w-full font-display text-2xl font-bold break-words">{chat.title}</p>
+      <p className="text-muted">{group ? `${members.length} members` : friend ? `@${friend.username}` : '\u00a0'}</p>
+      {onGreet && <>
+        <p className="mt-6 mb-3 font-semibold">{group ? 'Start the conversation' : `Say hi to ${name}`}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          {[group ? 'Hi everyone! 👋' : `Hi ${name}! 👋`, 'How are you?', 'Cha khabi? ☕'].map((text) => (
+            <button key={text} className="min-h-11 rounded-full border border-brand bg-panel px-4 font-semibold text-brand hover:bg-brand/10" onClick={() => onGreet(text)}>{text}</button>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-muted">Tap one to send it, or write your own below.</p>
+      </>}
+    </div>
+  )
+}
+
 interface Props { chat: Conversation; me: Account; friends: Person[]; onRead: () => void }
 
 export default function ChatView({ chat, me, friends, onRead }: Props) {
@@ -186,6 +209,13 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
     void (editing ? reload(editing.id) : refresh())
   }
 
+  async function greet(body: string) {
+    if (busy) return
+    setBusy(true)
+    if (await run(() => call('send_message', { conv: chat.id, body, image: null, reply: null }))) await refresh()
+    setBusy(false)
+  }
+
   function type(value: string) {
     setText(value)
     if (!editing) drafts.set(draftKey, value)
@@ -231,9 +261,10 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
 
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
         onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; setAway(!atBottom.current) }}>
+        <div className={`flex min-h-full flex-col ${messages?.length === 0 && !results ? 'justify-center' : 'justify-end'}`}>
         {results?.length === 0 && <p className="text-center text-muted">No messages match “{query.trim()}”.</p>}
         {!results && more && <div className="mb-4 text-center"><button className="btn-soft" onClick={older}>Load older messages</button></div>}
-        {shown?.length === 0 && !results && <p className="pt-10 text-center text-muted">No messages yet. Say hello.</p>}
+        {messages && !more && !results && <ChatStart chat={chat} members={members} onGreet={messages.length === 0 && chat.can_send ? greet : undefined} />}
         <ol>{shown?.map((m, i) => {
           const prev = shown[i - 1]
           const mine = m.sender_id === me.id
@@ -290,6 +321,7 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
               onClick={() => { const el = scroller.current!; el.scrollTop = el.scrollHeight }}><ArrowDown size={20} /></button>
           </div>
         )}
+        </div>
       </div>
 
       {chat.can_send ? (

@@ -33,6 +33,8 @@ test('two people sign up, become friends and chat; one changes password, then le
   await b.getByRole('button', { name: 'Accept' }).click()
 
   await b.getByRole('button', { name: 'Chat with Ana' }).click()
+  await b.getByRole('button', { name: 'Hi Ana! 👋' }).click() // the first message is one tap
+  await expect(b.getByRole('button', { name: 'Hi Ana! 👋' })).toBeHidden()
   await b.getByPlaceholder('Write a message').fill('Cha khabi?')
   await b.getByPlaceholder('Write a message').press('Enter')
   await a.getByRole('tab', { name: /Chats/ }).click()
@@ -92,4 +94,22 @@ test('an email link works in a different browser from the one that asked for it'
   await phone.getByLabel('New password').fill('second-password')
   await phone.getByRole('button', { name: 'Save password' }).click()
   await expect(phone.getByRole('tab', { name: /Friends/ })).toBeVisible()
+})
+
+test('the install card waits for the browser, and stays away after "Not now"', async ({ page }) => {
+  const card = page.getByRole('complementary', { name: 'Install Adda' })
+  const offer = () => page.evaluate(() => dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => { document.title = 'asked' } })))
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible()
+  await expect(card).toBeHidden()
+  await offer()
+  await card.getByRole('button', { name: 'Install' }).click()
+  await expect(page).toHaveTitle('asked')
+  await expect(card).toBeHidden()
+  await offer()
+  await card.getByRole('button', { name: 'Not now' }).click()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible()
+  await offer()
+  await expect(card).toBeHidden()
 })
