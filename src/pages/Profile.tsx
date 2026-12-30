@@ -111,7 +111,7 @@ export default function Profile({ me, onSaved }: { me: Account; onSaved: () => P
   return (
     <Page title="Profile">
       <section className="flex flex-col items-center pt-2 text-center">
-        <label className={`relative rounded-full focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-brand ${busy ? 'animate-pulse' : ''}`}>
+        <label className={`relative rounded-full focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-accent ${busy ? 'animate-pulse' : ''}`}>
           <Avatar name={me.display_name} path={me.avatar_path} size={128} />
           {!locked && <span className="absolute right-0 bottom-0 grid size-10 place-items-center rounded-full border-4 border-ground bg-brand text-onbrand"><Camera size={18} /></span>}
           <span className="sr-only">Change photo</span>
@@ -131,7 +131,7 @@ export default function Profile({ me, onSaved }: { me: Account; onSaved: () => P
       </section>
 
       <button className="card flex w-full items-center gap-4 px-4 py-3.5 text-left hover:bg-ground" onClick={invite}>
-        <UserPlus size={20} className="shrink-0 text-brand" /><span className="flex-1 font-semibold text-brand">Invite a friend</span>
+        <UserPlus size={20} className="shrink-0 text-accent" /><span className="flex-1 font-semibold text-accent">Invite a friend</span>
       </button>
 
       <Notifications />

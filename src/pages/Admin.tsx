@@ -23,7 +23,7 @@ const TABS = ['Users', 'Reports', 'Groups', 'Activity'] as const
 const STATS = [['users', 'Users'], ['online', 'Online now'], ['limited', 'Restricted or suspended'], ['groups', 'Groups'], ['messages_24h', 'Messages, last 24 hours'], ['open_reports', 'Open reports']] as const
 
 function StatusTag({ status }: { status: Status }) {
-  const look = { active: 'text-brand', restricted: 'bg-sun text-[#13231e]', suspended: 'bg-[#8f1d17] text-white' }[status]
+  const look = { active: 'text-accent', restricted: 'bg-sun text-[#13231e]', suspended: 'bg-[#8f1d17] text-white' }[status]
   return <span className={`rounded px-2 py-0.5 text-sm font-semibold capitalize ${look}`}>{status}</span>
 }
 
@@ -202,7 +202,7 @@ export default function Admin() {
         <div key={k} className="flex flex-col-reverse justify-end"><dt className="text-sm text-muted">{label}</dt><dd className="font-display text-3xl font-bold tabular-nums">{stats[k] ?? '–'}</dd></div>
       ))}</dl>
       <div role="tablist" className="mb-4 flex gap-5 border-b border-line">{TABS.map((t) => (
-        <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`border-b-2 py-2 font-semibold ${tab === t ? 'border-brand' : 'border-transparent text-muted'}`}>{t}{t === 'Reports' && stats.open_reports > 0 && ` (${stats.open_reports})`}</button>
+        <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`border-b-2 py-2 font-semibold ${tab === t ? 'border-accent' : 'border-transparent text-muted'}`}>{t}{t === 'Reports' && stats.open_reports > 0 && ` (${stats.open_reports})`}</button>
       ))}</div>
       {tab === 'Users' && <UsersTab changed={loadStats} />}
       {tab === 'Reports' && <ReportsTab changed={loadStats} />}

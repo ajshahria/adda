@@ -50,9 +50,9 @@ export default function People({ people = [], limited, onChat, onChange }: Props
   }
   const list = (title: string, rows: Person[]) => rows.length > 0 && (
     <section>
-      <h2 className="px-4 pt-4 pb-1 text-sm font-semibold text-muted">{title}</h2>
+      <h2 className="pt-4 pb-1 text-sm font-semibold text-muted">{title}</h2>
       <ul>{rows.map((p) => (
-        <li key={p.id} className="flex items-center gap-3 px-4 py-2">
+        <li key={p.id} className="flex items-center gap-3 py-2">
           <button className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default" disabled={p.relation !== 'friend'} onClick={() => onChat(p.id)}>
             <Avatar name={p.display_name} path={p.avatar_path} online={p.online} />
             <span className="min-w-0 flex-1"><b className="block truncate">{p.display_name}</b><span className="block truncate text-sm text-muted">@{p.username}</span></span>
@@ -65,18 +65,18 @@ export default function People({ people = [], limited, onChat, onChange }: Props
   const by = (r: Person['relation']) => people.filter((p) => p.relation === r)
 
   return (
-    <div className="pb-6">
-      <label className="relative mx-4 mt-4 block">
+    <div>
+      <label className="relative block">
         <span className="sr-only">Find people</span>
         <Search size={18} className="absolute top-3.5 left-3 text-muted" />
         <input className="field pl-10" type="search" placeholder="Find people by name or username" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
-      {found ? (found.length ? list('Search results', found) : <p className="p-4 text-muted">Nobody found for “{term}”.</p>) : <>
+      {found ? (found.length ? list('Search results', found) : <p className="pt-4 text-muted">Nobody found for “{term}”.</p>) : <>
         {list('Friend requests', by('incoming'))}
         {list('Friends', by('friend'))}
         {list('Requests you sent', by('outgoing'))}
         {list('Blocked', by('blocked'))}
-        {people.length === 0 && <p className="p-4 text-muted">Search for someone above and send them a friend request.</p>}
+        {people.length === 0 && <p className="pt-4 text-muted">Search for someone above and send them a friend request.</p>}
       </>}
     </div>
   )

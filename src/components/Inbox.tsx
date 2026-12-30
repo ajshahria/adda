@@ -1,104 +1,92 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
-import { BellOff, Check, CheckCheck, Pin, SquarePen, UsersRound } from 'lucide-react'
+import { BellOff, Pin, UserPlus } from 'lucide-react'
 import type { Account, Conversation, Person } from '../lib/api'
-import { shortWhen } from '../lib/format'
 import { drafts } from '../lib/drafts'
-import { Avatar, Modal } from './ui'
+import { Avatar } from './ui'
 
-const FILTERS = ['All', 'Unread', 'Groups'] as const
+export function UnreadBadge({ count, className = '' }: { count: number; className?: string }) {
+  if (!count) return null
+  return <span className={`min-w-5 rounded-full bg-alert px-1.5 text-center text-xs leading-5 font-semibold text-white ${className}`} aria-label={`${count} unread`}>{count}</span>
+}
 
-function Row({ chat, me }: { chat: Conversation; me: Account }) {
+const TILE = 'group flex w-full flex-col items-center gap-1.5 rounded-xl px-1 py-2 text-center hover:bg-ground'
+const NAME = 'line-clamp-2 w-full text-sm leading-tight break-words'
+
+function ChatCircle({ chat, me }: { chat: Conversation; me: Account }) {
   const unread = Number(chat.unread)
   const draft = drafts.get(`${me.id}/${chat.id}`)?.trim()
-  const mine = chat.last_text !== null && chat.last_sender === me.id
-  const Tick = chat.seen ? CheckCheck : Check
   return (
-    <NavLink to={`/chat/${chat.id}`} className={({ isActive }) => `mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 ${isActive ? 'bg-ground' : 'hover:bg-ground/60'}`}>
-      <Avatar name={chat.title} path={chat.avatar_path} online={chat.online} size={52} />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline justify-between gap-2">
-          <span className={`truncate text-lg leading-snug ${unread ? 'font-bold' : 'font-semibold'}`}>{chat.title}</span>
-          <span className={`shrink-0 text-sm ${unread ? 'font-semibold text-brand' : 'text-muted'}`}>{chat.last_text && shortWhen(chat.last_at)}</span>
-        </span>
-        <span className="flex items-center gap-1.5">
-          {!draft && mine && <Tick size={16} className={`shrink-0 ${chat.seen ? 'text-brand' : 'text-muted'}`} aria-label={chat.seen ? 'Seen' : 'Sent'} />}
-          <span className={`min-w-0 flex-1 truncate ${unread ? 'font-semibold' : 'text-muted'}`}>
-            {draft ? <><span className="font-semibold text-danger">Draft:</span> {draft}</> : chat.last_text ?? (chat.kind === 'group' ? 'New group' : 'Say hello')}
-          </span>
-          {chat.muted && <BellOff size={16} className="shrink-0 text-muted" aria-label="Muted" />}
-          {chat.pinned && <Pin size={16} className="shrink-0 text-muted" aria-label="Pinned" />}
-          {unread > 0 && <span className="min-w-6 shrink-0 rounded-full bg-sun px-1.5 text-center text-sm font-semibold text-[#13231e]" aria-label={`${unread} unread`}>{unread}</span>}
-        </span>
+    <NavLink to={`/chat/${chat.id}`} title={chat.last_text ?? undefined} className={({ isActive }) => `${TILE} ${isActive ? 'bg-ground' : ''}`}>
+      <span className="relative">
+        <Avatar name={chat.title} path={chat.avatar_path} online={chat.online} size={64} />
+        <UnreadBadge count={unread} className="absolute -top-1 -right-1 ring-4 ring-panel" />
       </span>
+      <span className={`${NAME} ${unread ? 'font-semibold text-white' : ''}`}>{chat.title}</span>
+      {(draft || chat.pinned || chat.muted) && (
+        <span className="flex items-center gap-1 text-xs text-muted">
+          {chat.pinned && <Pin size={12} aria-label="Pinned" />}{chat.muted && <BellOff size={12} aria-label="Muted" />}{draft && <b className="text-danger">Draft</b>}
+        </span>
+      )}
     </NavLink>
   )
 }
 
 interface Props {
-  me: Account; chats?: Conversation[]; openId?: string
-  onNew: () => void; onFindFriends: () => void
+  me: Account; kind: Conversation['kind']; chats?: Conversation[]; friends: Person[]
+  onFriend: (id: string) => void; onAdd: () => void
 }
 
-export default function Inbox({ me, chats, openId, onNew, onFindFriends }: Props) {
+/** Friends or groups as circles. Tap one to enter the chat. */
+export default function Inbox({ me, kind, chats, friends, onFriend, onAdd }: Props) {
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<typeof FILTERS[number]>('All')
   const q = query.trim().toLowerCase()
-  const shown = chats?.filter((c) => c.title.toLowerCase().includes(q)
-    && (filter === 'All' || (filter === 'Groups' ? c.kind === 'group' : Number(c.unread) > 0 || c.id === openId))) // the open chat stays while you read it
+  const grid = (children: ReactNode) => <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-1 px-3 pb-6">{children}</ul>
 
   if (!chats) {
-    return <div role="status" aria-label="Loading chats" className="space-y-5 p-4">{[1, 2, 3, 4].map((n) => (
-      <div key={n} className="flex animate-pulse items-center gap-3">
-        <span className="size-13 rounded-full bg-line" /><span className="flex-1 space-y-2"><span className="block h-4 w-1/2 rounded bg-line" /><span className="block h-3 w-4/5 rounded bg-line" /></span>
-      </div>
-    ))}</div>
+    return <div role="status" aria-label="Loading chats" className="pt-4">{grid([1, 2, 3, 4, 5, 6].map((n) => (
+      <li key={n} className="flex animate-pulse flex-col items-center gap-2 py-2"><span className="size-16 rounded-full bg-line" /><span className="h-3 w-12 rounded bg-line" /></li>
+    )))}</div>
   }
-  if (!chats.length) {
-    return (
-      <div className="px-6 py-12 text-center">
-        <p className="font-display text-xl font-bold">No chats yet</p>
-        <p className="mt-1 mb-4 text-muted">Add a friend first. Once they accept, you can start talking.</p>
-        <button className="btn-main" onClick={onFindFriends}>Find friends</button>
-      </div>
-    )
-  }
+  const mine = chats.filter((c) => c.kind === kind)
+  const shown = mine.filter((c) => c.title.toLowerCase().includes(q))
+  const silent = kind === 'direct' ? friends.filter((f) => !mine.some((c) => c.other_id === f.id)) : [] // friends without a chat yet
+  const silentShown = silent.filter((f) => `${f.display_name} ${f.username}`.toLowerCase().includes(q))
+  const total = mine.length + silent.length
   return (
-    <div className="relative flex h-full flex-col">
-      <div className="space-y-3 px-4 pt-3 pb-2">
-        <input className="field" type="search" aria-label="Search chats" placeholder="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <div className="flex gap-2" role="group" aria-label="Show">
-          {FILTERS.map((f) => (
-            <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}
-              className={`min-h-9 rounded-full px-4 font-semibold ${filter === f ? 'bg-brand text-onbrand' : 'bg-ground text-muted hover:text-ink'}`}>{f}</button>
-          ))}
-        </div>
-      </div>
-      <ul className="min-h-0 flex-1 overflow-y-auto pb-20">
-        {shown!.map((c) => <li key={c.id}><Row chat={c} me={me} /></li>)}
-        {!shown!.length && <li className="px-4 py-8 text-center text-muted">{q ? `No chats match “${query.trim()}”.` : filter === 'Unread' ? 'You are all caught up.' : 'No groups yet.'}</li>}
-      </ul>
-      <button className="btn-main absolute right-4 bottom-4 min-h-12 rounded-2xl shadow-lg" onClick={onNew}><SquarePen size={20} />New chat</button>
-    </div>
+    <>
+      {total > 0 && <div className="px-4 pt-1 pb-3">
+        <input className="field" type="search" aria-label="Search chats" placeholder={kind === 'group' ? 'Find a group' : 'Find a friend'} value={query} onChange={(e) => setQuery(e.target.value)} />
+      </div>}
+      {grid(<>
+        {kind === 'direct' && !q && <li><button className={`${TILE} text-muted hover:text-ink`} onClick={onAdd}>
+          <span className="grid size-16 place-items-center rounded-full border-2 border-dashed border-muted"><UserPlus size={24} /></span><span className={NAME}>Add friend</span>
+        </button></li>}
+        {shown.map((c) => <li key={c.id}><ChatCircle chat={c} me={me} /></li>)}
+        {silentShown.map((f) => <li key={f.id}><button className={TILE} onClick={() => onFriend(f.id)}>
+          <Avatar name={f.display_name} path={f.avatar_path} online={f.online} size={64} /><span className={NAME}>{f.display_name}</span>
+        </button></li>)}
+      </>)}
+      {!shown.length && !silentShown.length && (
+        <p className="px-6 text-center text-muted">{q ? `Nothing matches “${query.trim()}”.` : kind === 'group' ? 'No groups yet. Tap New group above to start one.' : 'No friends yet. Add a friend, and once they accept you can start talking.'}</p>
+      )}
+    </>
   )
 }
 
-export function NewChat({ friends, limited, onClose, onChat, onGroup, onFindFriends }: {
-  friends: Person[]; limited: boolean; onClose: () => void; onChat: (id: string) => void; onGroup: () => void; onFindFriends: () => void
-}) {
-  const row = 'flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-ground disabled:opacity-50'
+/** On phones: every chat as a small circle above the open one, to switch without going back. */
+export function ChatStrip({ chats, openId }: { chats: Conversation[]; openId: string }) {
+  const open = useRef<HTMLAnchorElement>(null)
+  useEffect(() => { open.current?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [openId])
   return (
-    <Modal title="New chat" onClose={onClose}>
-      <button className={`${row} font-semibold text-brand`} disabled={limited} onClick={onGroup}>
-        <span className="grid size-11 place-items-center rounded-full border-2 border-dashed border-brand"><UsersRound size={20} /></span>New group
-      </button>
-      <ul>{friends.map((f) => (
-        <li key={f.id}><button className={row} onClick={() => onChat(f.id)}>
-          <Avatar name={f.display_name} path={f.avatar_path} online={f.online} />
-          <span className="min-w-0"><b className="block truncate">{f.display_name}</b><span className="block truncate text-sm text-muted">@{f.username}</span></span>
-        </button></li>
-      ))}</ul>
-      <button className="btn-soft mt-3 w-full" onClick={onFindFriends}>Find more friends</button>
-    </Modal>
+    <nav aria-label="Switch chat" className="flex shrink-0 gap-3 overflow-x-auto bg-rail px-3 py-2.5 md:hidden">
+      {chats.map((c) => (
+        <NavLink key={c.id} ref={c.id === openId ? open : undefined} to={`/chat/${c.id}`} replace aria-label={c.title} title={c.title}
+          className={({ isActive }) => `relative shrink-0 rounded-full ${isActive ? 'ring-2 ring-accent ring-offset-2 ring-offset-rail' : ''}`}>
+          <Avatar name={c.title} path={c.avatar_path} online={c.online} size={44} />
+          <UnreadBadge count={Number(c.unread)} className="absolute -top-1 -right-1 ring-2 ring-rail" />
+        </NavLink>
+      ))}
+    </nav>
   )
 }

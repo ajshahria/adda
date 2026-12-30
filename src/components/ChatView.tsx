@@ -32,9 +32,11 @@ function Linked({ text }: { text: string }) {
     if (i % 2 === 0) return part
     let url = part.replace(/[.,!?;:'"”’।\]}]+$/, '') // punctuation after a link is not part of it
     if (url.endsWith(')') && !url.includes('(')) url = url.slice(0, -1)
-    return <span key={i}><a href={url} target="_blank" rel="noreferrer" className="break-all underline">{url}</a>{part.slice(url.length)}</span>
+    return <span key={i}><a href={url} target="_blank" rel="noreferrer" className="break-all text-accent underline">{url}</a>{part.slice(url.length)}</span>
   })
 }
+
+const count = (members: number) => `${members} ${members === 1 ? 'member' : 'members'}`
 
 /** The top of a chat: who it is with and, before the first message, greetings that send with one tap. */
 function ChatStart({ chat, members, onGreet }: { chat: Conversation; members: Member[]; onGreet?: (text: string) => void }) {
@@ -42,20 +44,19 @@ function ChatStart({ chat, members, onGreet }: { chat: Conversation; members: Me
   const friend = members.find((m) => m.id === chat.other_id)
   const name = chat.title.split(' ')[0]
   return (
-    <div className="mx-auto flex max-w-sm flex-col items-center py-6 text-center">
-      <Avatar name={chat.title} path={chat.avatar_path} online={chat.online} size={88} />
-      <p className="mt-3 max-w-full font-display text-2xl font-bold break-words">{chat.title}</p>
-      <p className="text-muted">{group ? `${members.length} members` : friend ? `@${friend.username}` : '\u00a0'}</p>
+    <div className="px-4 pt-6 pb-4">
+      <Avatar name={chat.title} path={chat.avatar_path} online={chat.online} size={80} />
+      <p className="mt-3 font-display text-3xl leading-tight font-bold break-words text-white">{chat.title}</p>
+      <p className="text-muted">{group ? count(members.length) : friend ? `@${friend.username}` : '\u00a0'}</p>
       {friend?.about && <p className="mt-2 break-words">{friend.about}</p>}
-      {onGreet && <>
-        <p className="mt-6 mb-3 font-semibold">{group ? 'Start the conversation' : `Say hi to ${name}`}</p>
-        <div className="flex flex-wrap justify-center gap-2">
+      <p className="mt-2 text-muted">{group ? `Welcome! This is the start of ${chat.title}.` : `This is the start of your chat with ${name}.`}</p>
+      {onGreet && (
+        <div className="mt-4 flex flex-wrap gap-2">
           {[group ? 'Hi everyone! 👋' : `Hi ${name}! 👋`, 'How are you?', 'Cha khabi? ☕'].map((text) => (
-            <button key={text} className="min-h-11 rounded-full border border-brand bg-panel px-4 font-semibold text-brand hover:bg-brand/10" onClick={() => onGreet(text)}>{text}</button>
+            <button key={text} className="btn-soft min-h-11" onClick={() => onGreet(text)}>{text}</button>
           ))}
         </div>
-        <p className="mt-3 text-sm text-muted">Tap one to send it, or write your own below.</p>
-      </>}
+      )}
     </div>
   )
 }
@@ -192,6 +193,12 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
     setResults((old) => old && swap(old))
   })
 
+  function reply(m: Message) {
+    if (editing) setText(drafts.get(draftKey) ?? '')
+    setEditing(null); setReplying(m); setMenu(null)
+    input.current?.focus()
+  }
+
   async function react(m: Message, icon: string) {
     setMenu(null)
     if (await run(() => call('toggle_reaction', { msg: m.id, icon }))) void reload(m.id)
@@ -253,23 +260,23 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
 
   return (
     <section className="flex h-full min-h-0 flex-col" aria-label={`Chat: ${chat.title}`}>
-      <header className="flex items-center gap-3 border-b border-line bg-panel px-3 py-2">
+      <header className="flex items-center gap-3 border-b border-rail bg-ground px-3 py-2 shadow-sm">
         <Link to="/" className="icon-btn md:hidden" aria-label="Back to chats"><ArrowLeft size={22} /></Link>
         <div className="relative flex min-w-0 flex-1 items-center gap-3">
-          <Avatar name={chat.title} path={chat.avatar_path} online={chat.online} size={40} />
+          <Avatar name={chat.title} path={chat.avatar_path} online={chat.online} size={36} />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg leading-tight font-semibold">
+            <h1 className="truncate text-lg leading-tight font-semibold text-white">
               {chat.kind === 'group' || friend ? <button title="See details" className="after:absolute after:inset-0" onClick={() => setInfo(true)}>{chat.title}</button> : chat.title}
             </h1>
             <p className="truncate text-sm text-muted" aria-live="polite">
-              {typingNames.length ? `${typingNames.join(', ')} typing…` : chat.kind === 'group' ? `${members.length} members` : chat.online ? 'Online' : ''}
+              {typingNames.length ? `${typingNames.join(', ')} typing…` : chat.kind === 'group' ? count(members.length) : chat.online ? 'Online' : ''}
             </p>
           </div>
         </div>
         <button className="icon-btn" aria-label="Search this chat" aria-pressed={finding} onClick={() => { setFinding(!finding); setQuery('') }}><Search size={20} /></button>
         {chat.kind === 'group' && <button className="icon-btn" aria-label="Group info" onClick={() => setInfo(true)}><Info size={20} /></button>}
         <button className="icon-btn" aria-label="Chat options" popoverTarget="chat-options"><EllipsisVertical size={20} /></button>
-        <div id="chat-options" popover="auto" className="fixed inset-auto top-14 right-2 rounded-xl border border-line bg-panel p-1 text-ink shadow-lg">
+        <div id="chat-options" popover="auto" className="fixed inset-auto top-14 right-2 rounded-xl bg-rail p-1 max-md:top-30 text-ink shadow-lg">
           <button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 hover:bg-ground" popoverTarget="chat-options"
             onClick={() => run(async () => { await call('set_pinned', { conv: chat.id, pin: !chat.pinned }); onRead() }, chat.pinned ? 'Chat unpinned' : 'Chat pinned')}>
             {chat.pinned ? <><PinOff size={18} />Unpin chat</> : <><Pin size={18} />Pin chat</>}</button>
@@ -278,67 +285,69 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
             {chat.muted ? <><Bell size={18} />Unmute notifications</> : <><BellOff size={18} />Mute notifications</>}</button>
         </div>
       </header>
-      {finding && <div className="border-b border-line bg-panel p-3"><input autoFocus className="field" type="search" aria-label="Search messages" placeholder="Search messages" value={query} onChange={(e) => setQuery(e.target.value)} /></div>}
+      {finding && <div className="border-b border-rail p-3"><input autoFocus className="field" type="search" aria-label="Search messages" placeholder="Search messages" value={query} onChange={(e) => setQuery(e.target.value)} /></div>}
 
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto pb-5"
         onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; setAway(!atBottom.current) }}>
-        <div className={`flex min-h-full flex-col ${messages?.length === 0 && !results ? 'justify-center' : 'justify-end'}`}>
+        <div className="flex min-h-full flex-col justify-end">
         {results?.length === 0 && <p className="text-center text-muted">No messages match “{query.trim()}”.</p>}
-        {!results && more && <div className="mb-4 text-center"><button className="btn-soft" onClick={older}>Load older messages</button></div>}
+        {!results && more && <div className="my-4 text-center"><button className="btn-soft" onClick={older}>Load older messages</button></div>}
         {messages && !more && !results && <ChatStart chat={chat} members={members} onGreet={messages.length === 0 && chat.can_send ? greet : undefined} />}
         <ol>{shown?.map((m, i) => {
           const prev = shown[i - 1]
           const mine = m.sender_id === me.id
           const newDay = !prev || dayLabel(prev.created_at) !== dayLabel(m.created_at)
-          const startsRun = newDay || prev.sender_id !== m.sender_id
+          const pause = prev && Date.parse(m.created_at) - Date.parse(prev.created_at) > 7 * 60_000
+          const startsRun = newDay || pause || m.reply_to !== null || m.id === newFrom || prev.sender_id !== m.sender_id
           return (
             <li key={m.id}>
-              {newDay && <p className="my-4 text-center text-sm font-semibold text-muted">{dayLabel(m.created_at)}</p>}
-              {!results && m.id === newFrom && <p ref={newLine} className="my-4 flex items-center gap-3 text-sm font-semibold text-brand before:h-px before:flex-1 before:bg-brand after:h-px after:flex-1 after:bg-brand">New messages</p>}
-              <div className={`group flex items-end gap-2 ${mine ? 'flex-row-reverse' : ''} ${startsRun ? 'mt-3' : 'mt-0.5'}`}>
-                {chat.kind === 'group' && !mine && <span className="w-8 shrink-0 self-start">{startsRun && <Avatar name={m.sender_name} path={m.sender_avatar} size={32} />}</span>}
-                <div className={`max-w-[min(34rem,78%)] rounded-2xl px-3.5 py-2 ${m.deleted ? 'border border-line text-muted italic' : mine ? 'rounded-br-sm bg-mine text-white' : 'rounded-bl-sm bg-panel'}`}>
-                  {chat.kind === 'group' && !mine && startsRun && <p className="text-sm font-semibold text-brand not-italic">{m.sender_name}</p>}
+              {newDay && <p className="mx-4 mt-6 mb-2 flex items-center gap-2 text-xs font-semibold text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">{dayLabel(m.created_at)}</p>}
+              {!results && m.id === newFrom && <p ref={newLine} className="mx-4 my-2 flex items-center gap-2 text-xs font-semibold text-danger before:h-px before:flex-1 before:bg-alert after:h-px after:flex-1 after:bg-alert">New messages</p>}
+              <div className={`group relative flex gap-4 py-0.5 pr-2 pl-4 hover:bg-black/10 ${startsRun ? 'mt-4' : ''} ${menu === m.id ? 'bg-black/10' : ''}`}>
+                <span className="w-10 shrink-0">{startsRun
+                  ? <span className="mt-0.5 block"><Avatar name={m.sender_name} path={m.sender_avatar} size={40} /></span>
+                  : <time className="block text-right text-[0.65rem] leading-6 whitespace-nowrap text-muted opacity-0 group-hover:opacity-100" title={dateTime(m.created_at)}>{time(m.created_at)}</time>}</span>
+                <div className="min-w-0 flex-1">
+                  {startsRun && <p className="flex items-baseline gap-2 leading-snug"><b className="truncate text-white">{m.sender_name}</b><time className="shrink-0 text-xs text-muted" title={dateTime(m.created_at)}>{time(m.created_at)}</time></p>}
                   {m.reply_to && !m.deleted && (
-                    <p className={`my-1 border-l-2 pl-2 text-sm ${mine ? 'border-white/60 text-white/80' : 'border-brand text-muted'}`}>
+                    <p className="my-1 border-l-2 border-muted pl-2 text-sm text-muted">
                       {m.reply_name === null ? 'Reply to a message from before you joined' : <><b className="block truncate">{m.reply_name}</b><span className="line-clamp-2 break-words">{m.reply_body}</span></>}
                     </p>
                   )}
                   {m.image_path && <div className="my-1"><ChatImage path={m.image_path} /></div>}
-                  <p className="break-words whitespace-pre-wrap">{m.deleted ? (m.removed_by_admin ? 'Removed by an admin' : 'Message deleted') : <Linked text={m.body} />}</p>
-                  <p className={`text-right text-xs ${mine && !m.deleted ? 'text-white/80' : 'text-muted'}`} title={dateTime(m.created_at)}>{m.edited_at && !m.deleted && 'Edited, '}{time(m.created_at)}</p>
+                  <p className={`break-words whitespace-pre-wrap ${m.deleted ? 'text-muted italic' : ''}`}>{m.deleted ? (m.removed_by_admin ? 'Removed by an admin' : 'Message deleted') : <Linked text={m.body} />}</p>
+                  {m.edited_at && !m.deleted && <p className="text-xs text-muted">Edited</p>}
+                  {m.reactions.length > 0 && (
+                    <p className="my-1 flex flex-wrap gap-1">{m.reactions.map((r) => (
+                      <button key={r.emoji} disabled={!chat.can_send} aria-pressed={r.mine} aria-label={`${r.emoji} ${r.count}`} onClick={() => react(m, r.emoji)}
+                        className={`rounded-lg border px-2 py-0.5 text-sm ${r.mine ? 'border-brand bg-brand/20 text-white' : 'border-transparent bg-panel'}`}>{r.emoji} {r.count}</button>
+                    ))}</p>
+                  )}
+                  {menu === m.id && !m.deleted && (
+                    <div ref={menuBox} className="my-1 flex w-fit max-w-full flex-wrap items-center rounded-lg bg-panel p-1 shadow-lg">
+                      {chat.can_send && EMOJI.map((icon) => <button key={icon} className="icon-btn size-9 text-xl" aria-label={`React with ${icon}`} onClick={() => react(m, icon)}>{icon}</button>)}
+                      {chat.can_send && <button className="icon-btn size-9 pointer-fine:hidden" aria-label="Reply" title="Reply" onClick={() => reply(m)}><Reply size={16} /></button>}
+                      {mine ? <>
+                        {chat.can_send && m.body && <button className="icon-btn size-9" aria-label="Edit message" title="Edit" onClick={() => { setMenu(null); setReplying(null); setEditing(m); setFile(null); setText(m.body); input.current?.focus() }}><Pencil size={16} /></button>}
+                        <button className="icon-btn size-9" aria-label="Delete message" title="Delete" onClick={() => remove(m)}><Trash2 size={16} /></button>
+                      </> : m.sender_id && <button className="icon-btn size-9" aria-label="Report message" title="Report" onClick={() => { setMenu(null); setReporting(m) }}><Flag size={16} /></button>}
+                    </div>
+                  )}
+                  {!results && m === lastMine && seenBy > 0 && <p className="text-xs text-muted">{chat.kind === 'group' ? `Seen by ${seenBy}` : 'Seen'}</p>}
                 </div>
                 {!m.deleted && (
-                  <span className={`flex shrink-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-70 ${menu === m.id ? '' : 'opacity-0'}`}>
-                    {chat.can_send && <button className="icon-btn size-8" aria-label="Reply" title="Reply" onClick={() => { if (editing) setText(drafts.get(draftKey) ?? ''); setEditing(null); setReplying(m); setMenu(null); input.current?.focus() }}><Reply size={16} /></button>}
+                  <span className={`flex shrink-0 self-start rounded-lg pointer-fine:absolute pointer-fine:-top-4 pointer-fine:right-4 pointer-fine:bg-panel pointer-fine:shadow-md group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-70 ${menu === m.id ? '' : 'opacity-0'}`}>
+                    {chat.can_send && <button className="icon-btn size-8 pointer-coarse:hidden" aria-label="Reply" title="Reply" onClick={() => reply(m)}><Reply size={16} /></button>}
                     <button className="icon-btn size-8" aria-label="React and more" title="React and more" aria-expanded={menu === m.id} onClick={() => setMenu(menu === m.id ? null : m.id)}><Ellipsis size={16} /></button>
                   </span>
                 )}
               </div>
-              {menu === m.id && !m.deleted && (
-                <div ref={menuBox} className={`mt-1 flex ${mine ? 'justify-end' : ''}`}>
-                  <span className="flex flex-wrap items-center rounded-lg border border-line bg-panel p-1">
-                    {chat.can_send && EMOJI.map((icon) => <button key={icon} className="icon-btn size-9 text-xl" aria-label={`React with ${icon}`} onClick={() => react(m, icon)}>{icon}</button>)}
-                    {mine ? <>
-                      {chat.can_send && m.body && <button className="icon-btn size-9" aria-label="Edit message" title="Edit" onClick={() => { setMenu(null); setReplying(null); setEditing(m); setFile(null); setText(m.body); input.current?.focus() }}><Pencil size={16} /></button>}
-                      <button className="icon-btn size-9" aria-label="Delete message" title="Delete" onClick={() => remove(m)}><Trash2 size={16} /></button>
-                    </> : m.sender_id && <button className="icon-btn size-9" aria-label="Report message" title="Report" onClick={() => { setMenu(null); setReporting(m) }}><Flag size={16} /></button>}
-                  </span>
-                </div>
-              )}
-              {m.reactions.length > 0 && (
-                <p className={`mt-1 flex flex-wrap gap-1 ${mine ? 'justify-end' : chat.kind === 'group' ? 'ml-10' : ''}`}>{m.reactions.map((r) => (
-                  <button key={r.emoji} disabled={!chat.can_send} aria-pressed={r.mine} aria-label={`${r.emoji} ${r.count}`} onClick={() => react(m, r.emoji)}
-                    className={`rounded-full border px-2 py-0.5 text-sm ${r.mine ? 'border-brand bg-brand/15' : 'border-line bg-panel'}`}>{r.emoji} {r.count}</button>
-                ))}</p>
-              )}
-              {!results && m === lastMine && seenBy > 0 && <p className="mt-0.5 text-right text-xs text-muted">{chat.kind === 'group' ? `Seen by ${seenBy}` : 'Seen'}</p>}
             </li>
           )
         })}</ol>
         {away && !results && (
           <div className="sticky bottom-0 h-0">
-            <button className="absolute right-0 bottom-0 grid size-11 place-items-center rounded-full border border-line bg-panel text-brand shadow-lg" aria-label="Jump to latest" title="Jump to latest"
+            <button className="absolute right-4 bottom-0 grid size-11 place-items-center rounded-full bg-brand text-onbrand shadow-lg" aria-label="Jump to latest" title="Jump to latest"
               onClick={() => { const el = scroller.current!; el.scrollTop = el.scrollHeight }}><ArrowDown size={20} /></button>
           </div>
         )}
@@ -346,23 +355,23 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
       </div>
 
       {chat.can_send ? (
-        <form onSubmit={send} className="border-t border-line bg-panel p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <form onSubmit={send} className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {replying && (
-            <p className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-ground px-3 py-1">
+            <p className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-panel px-3 py-1">
               <span className="truncate">Replying to <b>{replying.sender_id === me.id ? 'yourself' : replying.sender_name}</b>: {replying.body || 'Photo'}</span>
               <button type="button" className="icon-btn" aria-label="Cancel reply" onClick={() => setReplying(null)}><X size={18} /></button>
             </p>
           )}
           {(editing || file) && (
-            <p className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-ground px-3 py-1">
+            <p className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-panel px-3 py-1">
               <span className="truncate">{editing ? 'Editing message' : `Photo: ${file!.name}`}</span>
               <button type="button" className="icon-btn" aria-label="Cancel" onClick={() => { if (editing) setText(drafts.get(draftKey) ?? ''); setEditing(null); setFile(null) }}><X size={18} /></button>
             </p>
           )}
-          <div className="flex items-end gap-2">
-            {!editing && <label className="icon-btn mb-0.5 focus-within:outline-2 focus-within:outline-brand"><ImagePlus size={22} /><span className="sr-only">Add a photo</span>
+          <div className="flex items-end gap-1 rounded-lg bg-raised p-1 focus-within:outline-2 focus-within:outline-accent">
+            {!editing && <label className="icon-btn mb-0.5 focus-within:outline-2 focus-within:outline-accent"><ImagePlus size={22} /><span className="sr-only">Add a photo</span>
               <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = '' }} /></label>}
-            <textarea ref={input} rows={1} maxLength={4000} aria-label="Message" placeholder="Write a message" className="field max-h-36 resize-none" value={text}
+            <textarea ref={input} rows={1} maxLength={4000} aria-label="Message" placeholder={`Message ${chat.kind === 'direct' ? '@' : ''}${chat.title}`} className="max-h-36 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-base outline-none placeholder:truncate placeholder:text-muted" value={text}
               onChange={(e) => type(e.target.value)}
               onPaste={(e) => {
                 const image = [...e.clipboardData.files].find((f) => f.type.startsWith('image/'))
@@ -370,11 +379,11 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
                 e.preventDefault(); setFile(image)
               }}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); void send() } }} />
-            <button className="btn-main size-11 shrink-0 p-0" aria-label={editing ? 'Save edit' : 'Send'} disabled={busy || (!text.trim() && !file)}><SendHorizontal size={20} /></button>
+            <button className="btn-main size-10 shrink-0 p-0" aria-label={editing ? 'Save edit' : 'Send'} disabled={busy || (!text.trim() && !file)}><SendHorizontal size={20} /></button>
           </div>
         </form>
       ) : (
-        <p className="border-t border-line bg-panel p-4 text-center text-muted">
+        <p className="m-3 rounded-lg bg-panel p-4 text-center text-muted">
           {me.status === 'restricted' ? 'Your account is restricted, so you cannot send messages.' : chat.other_id ? `You and ${chat.title} are not friends, so you cannot send messages.` : 'This account was deleted.'}
         </p>
       )}

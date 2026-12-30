@@ -9,5 +9,4 @@ export function dayLabel(iso: string) {
   now.setDate(now.getDate() - 1)
   return d.toDateString() === now.toDateString() ? 'Yesterday' : date(iso)
 }
-export const shortWhen = (iso: string) => (dayLabel(iso) === 'Today' ? time(iso) : dayLabel(iso).replace(/,? \d{4}$/, ''))
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong')

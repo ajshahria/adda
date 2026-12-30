@@ -14,7 +14,7 @@ export function Avatar({ name, path, online, size = 44 }: { name: string; path?:
         ? <img src={avatarUrl(path)} alt="" className="size-full rounded-full object-cover" />
         : <span aria-hidden className="grid size-full place-items-center rounded-full font-display font-bold text-white"
             style={{ background: hue(name), fontSize: size * 0.42 }}>{[...name][0]?.toUpperCase()}</span>}
-      {online && <span role="img" aria-label="Online" className="absolute right-0 bottom-0 size-3 rounded-full border-2 border-panel bg-sun" />}
+      {online && <span role="img" aria-label="Online" className="absolute right-0 bottom-0 size-3 rounded-full border-2 border-panel bg-online" />}
     </span>
   )
 }

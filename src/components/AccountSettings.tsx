@@ -54,7 +54,7 @@ export default function AccountSettings({ me }: { me: Account }) {
   }
 
   const message = (about: 'password' | 'delete') => note?.about === about &&
-    <p role={note.bad ? 'alert' : 'status'} className={`font-semibold ${note.bad ? 'text-danger' : 'text-brand'}`}>{note.text}</p>
+    <p role={note.bad ? 'alert' : 'status'} className={`font-semibold ${note.bad ? 'text-danger' : 'text-accent'}`}>{note.text}</p>
 
   return (
     <section className="card divide-y divide-line">

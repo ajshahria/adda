@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.1.0",
+    "date": "2026-12-30",
+    "summary": "A new look: your friends and groups as circles, one tap from the chat.",
+    "changes": [
+      "Friends and Groups each have their own tab. Everyone is a circle: tap one to enter the chat.",
+      "On phones, your chats sit above the open one, so you can switch without going back.",
+      "Messages are easier to scan: picture, name and time on the left, grouped by person.",
+      "A calmer dark look everywhere.",
+      "Add friends and answer requests from the Friends tab."
+    ]
+  },
+  {
     "version": "1.0.3",
     "date": "2026-12-30",
     "summary": "Start a group right from the first page.",

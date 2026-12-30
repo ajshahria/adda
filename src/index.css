@@ -10,35 +10,34 @@
   --color-line: var(--line);
   --color-brand: var(--brand);
   --color-onbrand: var(--onbrand);
-  --color-mine: var(--mine);
+  --color-rail: var(--rail);
+  --color-raised: var(--raised);
+  --color-accent: var(--accent);
+  --color-online: var(--online);
+  --color-alert: var(--alert);
   --color-sun: var(--sun);
   --color-danger: var(--danger);
 }
 
 :root {
-  color-scheme: light dark;
-  --ground: #e9f0ec; --panel: #ffffff; --ink: #13231e; --muted: #566a62; --line: #d3dfd9;
-  --brand: #0c6b52; --onbrand: #ffffff; --mine: #0c6b52; --sun: #f5b72e; --danger: #b3261e;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ground: #0d1613; --panel: #16221e; --ink: #e6f0eb; --muted: #97aba3; --line: #2a3b35;
-    --brand: #3fbf96; --onbrand: #05241a; --mine: #14604b; --danger: #ff8f85;
-  }
+  color-scheme: dark;
+  --rail: #1e1f22; --panel: #2b2d31; --ground: #313338; --raised: #383a40; --line: #3f4147;
+  --ink: #dbdee1; --muted: #a3a8b1; --brand: #5865f2; --onbrand: #ffffff; --accent: #a9b1ff;
+  --online: #23a55a; --alert: #da373c; --sun: #f5b72e; --danger: #ff8a8d;
 }
 
 html, body, #root { height: 100%; }
 body { background: var(--ground); color: var(--ink); font-family: var(--font-sans); }
 button, [role='button'], label { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 @utility btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 font-semibold disabled:opacity-50; }
 
 @layer components {
-  .field { @apply w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-base text-ink placeholder:text-muted; }
+  .field { @apply w-full rounded-lg border border-transparent bg-rail px-3 py-2.5 text-base text-ink placeholder:text-muted; }
   .btn-main { @apply btn bg-brand text-onbrand hover:opacity-90; }
-  .btn-soft { @apply btn border border-line bg-panel text-ink hover:bg-ground; }
+  .btn-soft { @apply btn bg-line text-white hover:bg-[#4e5058]; }
   .btn-danger { @apply btn border border-danger text-danger hover:bg-danger/10; }
   .card { @apply overflow-hidden rounded-2xl border border-line bg-panel; }
   .icon-btn { @apply inline-grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-ground hover:text-ink; }

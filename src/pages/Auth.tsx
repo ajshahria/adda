@@ -10,7 +10,7 @@ type Mode = 'login' | 'signup' | 'forgot'
 function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="grid min-h-full md:grid-cols-[1.1fr_1fr]">
-      <section className="flex flex-col justify-between gap-6 bg-[#0c6b52] p-6 text-white md:p-12">
+      <section className="flex flex-col justify-between gap-6 bg-brand p-6 text-white md:p-12">
         <p className="flex items-center gap-3 font-display text-3xl font-bold">
           <img src="/icon.svg" alt="" className="size-10 rounded-xl bg-white p-1" />{APP_NAME}
         </p>
@@ -57,11 +57,11 @@ function ConfirmEmail({ email, sent, onBack }: { email: string; sent: boolean; o
       <div role="status" className="space-y-3">
         <p>{sent ? 'We sent a confirmation link to' : 'Before you can log in, open the confirmation link we sent to'} <b className="break-words">{email}</b>.</p>
         <p>Open it on any device to confirm your sign-up and log in. If you can't find it, check your spam folder.</p>
-        {info && <p className="rounded-lg border border-brand p-3">{info}</p>}
+        {info && <p className="rounded-lg border border-accent p-3">{info}</p>}
       </div>
       {error && <p role="alert" className="mt-3 font-semibold text-danger">{error}</p>}
       <button className="btn-soft mt-5 w-full" disabled={wait > 0} onClick={resend}>{wait ? `Resend email in ${wait}s` : 'Resend email'}</button>
-      <button className="mt-6 font-semibold text-brand" onClick={onBack}>Back to log in</button>
+      <button className="mt-6 font-semibold text-accent" onClick={onBack}>Back to log in</button>
     </Shell>
   )
 }
@@ -115,13 +115,13 @@ export default function Auth() {
         {mode !== 'forgot' && <Field label="Password" name="password" type="password" minLength={mode === 'signup' ? 8 : undefined}
           hint={mode === 'signup' ? 'At least 8 characters' : undefined} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />}
         {error && <p role="alert" className="font-semibold text-danger">{error}</p>}
-        {info && <p role="status" className="rounded-lg border border-brand p-3">{info}</p>}
+        {info && <p role="status" className="rounded-lg border border-accent p-3">{info}</p>}
         <button className="btn-main w-full" disabled={busy}>
           {{ login: 'Log in', signup: 'Create account', forgot: 'Send reset link' }[mode]}
         </button>
         {mode === 'signup' && <p className="text-sm text-muted">Chats are private. If someone reports a message, an admin can read it and the messages around it.</p>}
       </form>
-      <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 font-semibold text-brand">
+      <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 font-semibold text-accent">
         {mode !== 'login' && <button onClick={() => go('login')}>Log in instead</button>}
         {mode !== 'signup' && <button onClick={() => go('signup')}>Create account</button>}
         {mode === 'login' && <button onClick={() => go('forgot')}>Forgot password?</button>}
