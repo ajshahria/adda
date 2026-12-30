@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { MessageCircle, ShieldCheck, Users } from 'lucide-react'
+import { MessageCircle, ShieldCheck, Users, UsersRound } from 'lucide-react'
 import { call, type Account, type Conversation, type Person } from '../lib/api'
 import { useNewest, useSignals } from '../lib/live'
 import { dateTime } from '../lib/format'
@@ -68,6 +68,7 @@ export default function Home({ me }: { me: Account }) {
       <aside className={`${id ? 'max-md:hidden' : ''} flex min-h-0 flex-col border-r border-line bg-panel`}>
         <header className="flex items-center gap-1 px-4 pt-3 pb-1">
           <p className="mr-auto font-display text-2xl font-bold text-brand">{APP_NAME}</p>
+          <button className="btn-soft" disabled={limited} onClick={() => setDialog('group')}><UsersRound size={18} />New group</button>
           {me.is_admin && <Link to="/admin" className="icon-btn" aria-label="Admin panel" title="Admin panel"><ShieldCheck size={20} /></Link>}
           <Link to="/profile" className="ml-1 rounded-full" aria-label="Your profile" title="Your profile"><Avatar name={me.display_name} path={me.avatar_path} size={36} /></Link>
         </header>

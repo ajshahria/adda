@@ -159,7 +159,7 @@ test('unsent text waits in its own chat, and an unfinished edit does not replace
   const [, b] = await chatting(browser)
   await b.getByRole('tab', { name: /Chats/ }).click()
   await b.getByRole('button', { name: 'New chat' }).click()
-  await b.getByRole('button', { name: 'New group' }).click()
+  await b.getByRole('dialog').getByRole('button', { name: 'New group' }).click()
   await b.getByLabel('Group name').fill('Tea club')
   await b.getByRole('dialog').getByText('Ana').click()
   await b.getByRole('button', { name: 'Create group' }).click()

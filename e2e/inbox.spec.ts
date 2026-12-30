@@ -43,6 +43,21 @@ test('inbox: search, filters, pinning, ticks and drafts', async ({ browser }) =>
   await expect(a.getByText('No groups yet.')).toBeVisible()
 })
 
+test('a group can be started from the first page, before any chat', async ({ browser }) => {
+  const [ana, ben] = [person('Ana'), person('Ben')]
+  const [a, b] = await Promise.all([signUp(browser, ana), signUp(browser, ben)])
+  await befriend(a, b, ben)
+  await a.getByRole('tab', { name: /Chats/ }).click()
+  await expect(a.getByText('No chats yet')).toBeVisible()
+  await a.getByRole('button', { name: 'New group' }).click()
+  await a.getByLabel('Group name').fill('Tea club')
+  await a.getByRole('checkbox', { name: 'Ben' }).check()
+  await a.getByRole('button', { name: 'Create group' }).click()
+  await expect(a.getByRole('heading', { name: 'Tea club' })).toBeVisible()
+  await b.getByRole('tab', { name: /Chats/ }).click()
+  await expect(b.getByRole('link', { name: /Tea club/ })).toBeVisible() // live
+})
+
 test('an update is offered while an old version is open, and introduced once', async ({ browser }) => {
   const page = await signUp(browser, person('Dia'))
   const card = page.getByRole('complementary', { name: 'App update' })

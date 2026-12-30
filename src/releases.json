@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.0.3",
+    "date": "2026-12-30",
+    "summary": "Start a group right from the first page.",
+    "changes": ["A New group button at the top of your chats."]
+  },
+  {
     "version": "1.0.2",
     "date": "2026-12-29",
     "summary": "A new profile page, and updates now open right where you can see them.",
