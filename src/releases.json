@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.1.1",
+    "date": "2026-12-30",
+    "summary": "Chats now have two sides: yours on the right, theirs on the left.",
+    "changes": ["Your messages sit on the right with your picture, and everyone else's on the left."]
+  },
+  {
     "version": "1.1.0",
     "date": "2026-12-30",
     "summary": "A new look: your friends and groups as circles, one tap from the chat.",

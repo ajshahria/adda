@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { befriend, logIn, person, signUp } from './people'
 
 test('two people sign up, become friends and chat; one changes password, then leaves', async ({ browser }) => {
@@ -18,6 +18,14 @@ test('two people sign up, become friends and chat; one changes password, then le
   await a.getByRole('textbox', { name: 'Message', exact: true }).fill('Always!')
   await a.getByRole('textbox', { name: 'Message', exact: true }).press('Enter')
   await expect(b.locator('section').getByText('Always!')).toBeVisible()
+
+  // My messages sit on the right, theirs on the left.
+  const middleOf = async (page: Page, text: string) => {
+    const [words, chat] = await Promise.all([page.locator('section li').getByText(text).boundingBox(), page.locator('section').first().boundingBox()])
+    return (words!.x + words!.width / 2 - chat!.x) / chat!.width
+  }
+  expect(await middleOf(a, 'Always!')).toBeGreaterThan(0.6)
+  expect(await middleOf(b, 'Always!')).toBeLessThan(0.4)
 
   await b.getByLabel('Your profile').click()
   await b.getByText('Change password').first().click()

@@ -303,12 +303,12 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
             <li key={m.id}>
               {newDay && <p className="mx-4 mt-6 mb-2 flex items-center gap-2 text-xs font-semibold text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">{dayLabel(m.created_at)}</p>}
               {!results && m.id === newFrom && <p ref={newLine} className="mx-4 my-2 flex items-center gap-2 text-xs font-semibold text-danger before:h-px before:flex-1 before:bg-alert after:h-px after:flex-1 after:bg-alert">New messages</p>}
-              <div className={`group relative flex gap-4 py-0.5 pr-2 pl-4 hover:bg-black/10 ${startsRun ? 'mt-4' : ''} ${menu === m.id ? 'bg-black/10' : ''}`}>
+              <div className={`group relative flex gap-4 py-0.5 hover:bg-black/10 ${mine ? 'flex-row-reverse pr-4 pl-2' : 'pr-2 pl-4'} ${startsRun ? 'mt-4' : ''} ${menu === m.id ? 'bg-black/10' : ''}`}>
                 <span className="w-10 shrink-0">{startsRun
                   ? <span className="mt-0.5 block"><Avatar name={m.sender_name} path={m.sender_avatar} size={40} /></span>
-                  : <time className="block text-right text-[0.65rem] leading-6 whitespace-nowrap text-muted opacity-0 group-hover:opacity-100" title={dateTime(m.created_at)}>{time(m.created_at)}</time>}</span>
-                <div className="min-w-0 flex-1">
-                  {startsRun && <p className="flex items-baseline gap-2 leading-snug"><b className="truncate text-white">{m.sender_name}</b><time className="shrink-0 text-xs text-muted" title={dateTime(m.created_at)}>{time(m.created_at)}</time></p>}
+                  : <time className="block text-center text-[0.65rem] leading-6 whitespace-nowrap text-muted opacity-0 group-hover:opacity-100" title={dateTime(m.created_at)}>{time(m.created_at)}</time>}</span>
+                <div className={`flex min-w-0 flex-1 flex-col *:max-w-[min(36rem,100%)] ${mine ? 'items-end' : 'items-start'}`}>
+                  {startsRun && <p className={`flex items-baseline gap-2 leading-snug ${mine ? 'flex-row-reverse' : ''}`}><b className="truncate text-white">{m.sender_name}</b><time className="shrink-0 text-xs text-muted" title={dateTime(m.created_at)}>{time(m.created_at)}</time></p>}
                   {m.reply_to && !m.deleted && (
                     <p className="my-1 border-l-2 border-muted pl-2 text-sm text-muted">
                       {m.reply_name === null ? 'Reply to a message from before you joined' : <><b className="block truncate">{m.reply_name}</b><span className="line-clamp-2 break-words">{m.reply_body}</span></>}
@@ -318,7 +318,7 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
                   <p className={`break-words whitespace-pre-wrap ${m.deleted ? 'text-muted italic' : ''}`}>{m.deleted ? (m.removed_by_admin ? 'Removed by an admin' : 'Message deleted') : <Linked text={m.body} />}</p>
                   {m.edited_at && !m.deleted && <p className="text-xs text-muted">Edited</p>}
                   {m.reactions.length > 0 && (
-                    <p className="my-1 flex flex-wrap gap-1">{m.reactions.map((r) => (
+                    <p className={`my-1 flex flex-wrap gap-1 ${mine ? 'justify-end' : ''}`}>{m.reactions.map((r) => (
                       <button key={r.emoji} disabled={!chat.can_send} aria-pressed={r.mine} aria-label={`${r.emoji} ${r.count}`} onClick={() => react(m, r.emoji)}
                         className={`rounded-lg border px-2 py-0.5 text-sm ${r.mine ? 'border-brand bg-brand/20 text-white' : 'border-transparent bg-panel'}`}>{r.emoji} {r.count}</button>
                     ))}</p>
@@ -336,7 +336,7 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
                   {!results && m === lastMine && seenBy > 0 && <p className="text-xs text-muted">{chat.kind === 'group' ? `Seen by ${seenBy}` : 'Seen'}</p>}
                 </div>
                 {!m.deleted && (
-                  <span className={`flex shrink-0 self-start rounded-lg pointer-fine:absolute pointer-fine:-top-4 pointer-fine:right-4 pointer-fine:bg-panel pointer-fine:shadow-md group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-70 ${menu === m.id ? '' : 'opacity-0'}`}>
+                  <span className={`flex shrink-0 self-start rounded-lg pointer-fine:absolute pointer-fine:-top-4 pointer-fine:bg-panel pointer-fine:shadow-md group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-70 ${mine ? 'pointer-fine:left-4' : 'pointer-fine:right-4'} ${menu === m.id ? '' : 'opacity-0'}`}>
                     {chat.can_send && <button className="icon-btn size-8 pointer-coarse:hidden" aria-label="Reply" title="Reply" onClick={() => reply(m)}><Reply size={16} /></button>}
                     <button className="icon-btn size-8" aria-label="React and more" title="React and more" aria-expanded={menu === m.id} onClick={() => setMenu(menu === m.id ? null : m.id)}><Ellipsis size={16} /></button>
                   </span>
