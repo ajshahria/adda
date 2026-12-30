@@ -21,9 +21,9 @@ test('a big photo arrives live and stays, a wrong file is refused, and friends s
   const [ana, ben] = [person('Ana'), person('Ben')]
   const [a, b] = await Promise.all([signUp(browser, ana), signUp(browser, ben)])
   await befriend(a, b, ben)
-  await b.getByRole('button', { name: 'Chat with Ana' }).click()
-  await expect(b.getByPlaceholder('Write a message')).toBeVisible()
-  await a.getByRole('button', { name: 'Chat with Ben' }).click()
+  await b.locator('aside').getByRole('button', { name: 'Ana' }).click()
+  await expect(b.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible()
+  await a.locator('aside').getByRole('button', { name: 'Ben' }).click()
 
   const big = await photo(a, 2000, 1500)
   expect(big.buffer.length).toBeGreaterThan(5 * 1024 * 1024)

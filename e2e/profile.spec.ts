@@ -5,7 +5,7 @@ test('profile: edits are saved one by one, and friends see them live', async ({ 
   const [ana, ben] = [person('Ana'), person('Ben')]
   const [a, b] = await Promise.all([signUp(browser, ana), signUp(browser, ben)])
   await befriend(a, b, ben)
-  await b.getByRole('button', { name: 'Chat with Ana' }).click()
+  await b.locator('aside').getByRole('button', { name: 'Ana' }).click()
   await expect(b.getByRole('heading', { name: 'Ana' })).toBeVisible()
 
   await a.getByLabel('Your profile').click()

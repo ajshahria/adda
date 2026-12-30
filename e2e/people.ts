@@ -27,11 +27,18 @@ export async function logIn(page: Page, who: TestPerson) {
   await page.locator('form').getByRole('button', { name: 'Log in' }).click()
 }
 
+export async function askToBeFriends(a: Page, ben: TestPerson) {
+  await a.getByRole('button', { name: 'Add friend' }).click()
+  await a.getByRole('dialog').getByRole('searchbox').fill(ben.username)
+  await a.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(a.getByRole('dialog').getByRole('button', { name: 'Cancel' })).toBeVisible()
+  await a.getByRole('button', { name: 'Close' }).click()
+}
+
 /** `a` asks, `b` accepts. */
 export async function befriend(a: Page, b: Page, ben: TestPerson) {
-  await a.getByRole('tab', { name: /Friends/ }).click()
-  await a.getByRole('searchbox').fill(ben.username)
-  await a.getByRole('button', { name: 'Add', exact: true }).click()
-  await b.getByRole('tab', { name: /Friends/ }).click()
+  await askToBeFriends(a, ben)
+  await b.getByRole('button', { name: /friend request/ }).click()
   await b.getByRole('button', { name: 'Accept' }).click()
+  await b.getByRole('button', { name: 'Close' }).click()
 }

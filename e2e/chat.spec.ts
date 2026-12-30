@@ -6,18 +6,17 @@ test('two people sign up, become friends and chat; one changes password, then le
   const [a, b] = await Promise.all([signUp(browser, ana), signUp(browser, ben)])
 
   await befriend(a, b, ben)
-  await b.getByRole('button', { name: 'Chat with Ana' }).click()
+  await b.locator('aside').getByRole('button', { name: 'Ana' }).click()
   await b.getByRole('button', { name: 'Hi Ana! 👋' }).click() // the first message is one tap
   await expect(b.getByRole('button', { name: 'Hi Ana! 👋' })).toBeHidden()
-  await b.getByPlaceholder('Write a message').fill('Cha khabi?')
-  await b.getByPlaceholder('Write a message').press('Enter')
-  await a.getByRole('tab', { name: /Chats/ }).click()
+  await b.getByRole('textbox', { name: 'Message', exact: true }).fill('Cha khabi?')
+  await b.getByRole('textbox', { name: 'Message', exact: true }).press('Enter')
   await a.getByRole('link', { name: /Ben/ }).click()
   await expect(a.getByText('Cha khabi?').last()).toBeVisible()
 
   // Both chats are open now, so this one has to arrive live.
-  await a.getByPlaceholder('Write a message').fill('Always!')
-  await a.getByPlaceholder('Write a message').press('Enter')
+  await a.getByRole('textbox', { name: 'Message', exact: true }).fill('Always!')
+  await a.getByRole('textbox', { name: 'Message', exact: true }).press('Enter')
   await expect(b.locator('section').getByText('Always!')).toBeVisible()
 
   await b.getByLabel('Your profile').click()

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { loadEnv } from 'vite'
-import { befriend, person, signUp } from './people'
+import { askToBeFriends, befriend, person, signUp } from './people'
 
 const env = loadEnv('production', process.cwd(), 'VITE_')
 
@@ -9,15 +9,14 @@ async function chatting(browser: Browser) {
   const [ana, ben] = [person('Ana'), person('Ben')]
   const [a, b] = await Promise.all([signUp(browser, ana), signUp(browser, ben)])
   await befriend(a, b, ben)
-  await b.getByRole('button', { name: 'Chat with Ana' }).click()
+  await b.locator('aside').getByRole('button', { name: 'Ana' }).click()
   await b.getByRole('button', { name: 'Hi Ana! 👋' }).click()
-  await a.getByRole('tab', { name: /Chats/ }).click()
   await a.getByRole('link', { name: /Ben/ }).click()
   await expect(message(a, 'Hi Ana! 👋')).toBeVisible()
   return [a, b]
 }
 
-const box = (page: Page) => page.getByPlaceholder('Write a message')
+const box = (page: Page) => page.getByRole('textbox', { name: 'Message', exact: true })
 const message = (page: Page, text: string) => page.locator('section li').filter({ hasText: text })
 
 async function say(page: Page, text: string) {
@@ -113,7 +112,7 @@ test('a slow answer does not close the chat you just opened', async ({ browser }
   const chats = await slowAnswers(b, 'my_conversations')
   await befriend(a, b, ben)
   await chats.letGo()
-  await b.getByRole('button', { name: 'Chat with Ana' }).click()
+  await b.locator('aside').getByRole('button', { name: 'Ana' }).click()
   await expect(b.getByRole('heading', { name: 'Ana' })).toBeVisible()
   await chats.allArrived()
   await expect(b.getByRole('heading', { name: 'Ana' })).toBeVisible()
@@ -124,14 +123,11 @@ test('a slow answer does not hide a new friend request', async ({ browser }) => 
   const [a, b] = await Promise.all([signUp(browser, ana), signUp(browser, ben)])
   const people = await slowAnswers(b, 'my_people')
   await b.reload()
-  await b.getByRole('tab', { name: /Friends/ }).click()
   await people.letGo()
-  await a.getByRole('tab', { name: /Friends/ }).click()
-  await a.getByRole('searchbox').fill(ben.username)
-  await a.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(b.getByRole('button', { name: 'Accept' })).toBeVisible()
+  await askToBeFriends(a, ben)
+  await expect(b.getByText('1 friend request')).toBeVisible()
   await people.allArrived()
-  await expect(b.getByRole('button', { name: 'Accept' })).toBeVisible()
+  await expect(b.getByText('1 friend request')).toBeVisible()
 })
 
 test('a reply and a reaction arrive live, and a second tap removes the reaction', async ({ browser }) => {
@@ -157,14 +153,13 @@ test('a reply and a reaction arrive live, and a second tap removes the reaction'
 
 test('unsent text waits in its own chat, and an unfinished edit does not replace it', async ({ browser }) => {
   const [, b] = await chatting(browser)
-  await b.getByRole('tab', { name: /Chats/ }).click()
-  await b.getByRole('button', { name: 'New chat' }).click()
-  await b.getByRole('dialog').getByRole('button', { name: 'New group' }).click()
+  await b.getByRole('button', { name: 'New group' }).click()
   await b.getByLabel('Group name').fill('Tea club')
   await b.getByRole('dialog').getByText('Ana').click()
   await b.getByRole('button', { name: 'Create group' }).click()
   await expect(b.getByRole('heading', { name: 'Tea club' })).toBeVisible() // it opens by itself
   const open = async (chat: string) => {
+    await b.getByRole('tab', { name: chat === 'Ana' ? 'Friends' : 'Groups' }).click()
     await b.getByRole('link', { name: chat }).click()
     await expect(b.getByRole('heading', { name: chat })).toBeVisible()
   }
