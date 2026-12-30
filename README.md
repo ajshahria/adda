@@ -9,12 +9,12 @@ Built with React, TypeScript, Tailwind and Supabase (Postgres, Auth, Realtime, S
 
 | On a phone | Admin panel |
 |---|---|
-| <img src="docs/screenshots/phone.png" alt="The inbox on a phone" width="260"> | <img src="docs/screenshots/admin.png" alt="Admin panel with the list of users" width="560"> |
+| <img src="docs/screenshots/phone.png" alt="Friends as circles on a phone" width="260"> | <img src="docs/screenshots/admin.png" alt="Admin panel with the list of users" width="560"> |
 
 ## What it does
 
 - Friends first: you can only message people who accepted your request.
-- An inbox with search, filters, pinned chats, drafts and sent or seen ticks.
+- Friends and groups as circles, with search, unread counts, pinned chats and drafts.
 - Groups, replies, reactions, photos, links, search, typing and "seen".
 - Notifications that show who wrote, never the message. Any chat can be muted. Installs on a phone,
   and tells people once when a new version is out.
