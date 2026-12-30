@@ -60,6 +60,19 @@ test('a group can be started from the first page, and a phone switches chats wit
   await expect(a.getByRole('heading', { name: 'Tea club' })).toBeVisible()
   await strip.getByRole('link', { name: 'Ben' }).click()
   await expect(a.getByRole('heading', { name: 'Ben' })).toBeVisible()
+
+  // The back button is left of the picture on every screen, big enough to tap.
+  for (const width of [375, 1200]) {
+    await a.setViewportSize({ width, height: 740 })
+    await a.locator('aside').getByRole('link', { name: 'Ben' }).or(strip.getByRole('link', { name: 'Ben' })).filter({ visible: true }).click()
+    const back = a.getByRole('link', { name: 'Back to chats' })
+    const [button, picture] = await Promise.all([back.boundingBox(), a.locator('section header').getByText('B', { exact: true }).boundingBox()])
+    expect(Math.min(button!.width, button!.height)).toBeGreaterThanOrEqual(44)
+    expect(button!.x + button!.width).toBeLessThanOrEqual(picture!.x)
+    await back.click()
+    await expect(a.getByRole('heading', { name: 'Ben' })).toBeHidden()
+    await expect(a.getByRole('tab', { name: 'Friends', selected: true })).toBeVisible()
+  }
 })
 
 test('an update is offered while an old version is open, and introduced once', async ({ browser }) => {

@@ -261,7 +261,7 @@ export default function ChatView({ chat, me, friends, onRead }: Props) {
   return (
     <section className="flex h-full min-h-0 flex-col" aria-label={`Chat: ${chat.title}`}>
       <header className="flex items-center gap-3 border-b border-rail bg-ground px-3 py-2 shadow-sm">
-        <Link to="/" className="icon-btn md:hidden" aria-label="Back to chats"><ArrowLeft size={22} /></Link>
+        <Link to="/" className="icon-btn -ml-1.5 size-11 text-ink hover:bg-raised" aria-label="Back to chats" title="Back to chats"><ArrowLeft size={24} /></Link>
         <div className="relative flex min-w-0 flex-1 items-center gap-3">
           <Avatar name={chat.title} path={chat.avatar_path} online={chat.online} size={36} />
           <div className="min-w-0 flex-1">

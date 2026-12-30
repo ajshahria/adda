@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.1.2",
+    "date": "2026-12-30",
+    "summary": "Every chat now has a back button next to the picture.",
+    "changes": ["The back button is bigger and easier to see, and it's now on computers too."]
+  },
+  {
     "version": "1.1.1",
     "date": "2026-12-30",
     "summary": "Chats now have two sides: yours on the right, theirs on the left.",
